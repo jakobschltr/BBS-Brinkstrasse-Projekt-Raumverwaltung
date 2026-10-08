@@ -52,7 +52,8 @@ export default defineNuxtConfig({
         redirect: true,
         redirectOptions: {
             login: '/login',
-            callback: '/confirm',
+            callback: '/auth/callback',
+            saveRedirectToCookie: true,
         },
         cookieOptions: {
             maxAge: 60 * 60 * 8,

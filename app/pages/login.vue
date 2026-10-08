@@ -9,7 +9,7 @@ const { raeume, belegtJetzt } = useBuchung();
 const fehler = ref('');
 const laedt = ref<'github' | 'google' | null>(null);
 
-watch(user, (u) => u && navigateTo('/'), { immediate: true });
+watch(user, (u) => u && navigateTo(zielNachLogin(), { replace: true }), { immediate: true });
 
 const stand = computed(() =>
     (['A', 'B'] as const).map((b) => {
@@ -27,7 +27,7 @@ async function mitAnbieter(provider: 'github' | 'google') {
     laedt.value = provider;
     const { error } = await supabase.auth.signInWithOAuth({
         provider,
-        options: { redirectTo: `${window.location.origin}/confirm` },
+        options: { redirectTo: `${window.location.origin}/auth/callback` },
     });
     if (error) {
         fehler.value = 'Die Anmeldung beim Anbieter ist fehlgeschlagen. Bitte erneut versuchen.';

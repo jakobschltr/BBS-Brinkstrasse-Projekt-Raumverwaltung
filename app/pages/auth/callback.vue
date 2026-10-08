@@ -5,7 +5,7 @@ useHead({ title: 'Anmeldung · SensorTec Raumbuchung' });
 const user = useSupabaseUser();
 const route = useRoute();
 // Supabase tauscht den PKCE-Code automatisch; sobald der Nutzer da ist, weiter.
-watch(user, (u) => u && navigateTo('/', { replace: true }), { immediate: true });
+watch(user, (u) => u && navigateTo(zielNachLogin(), { replace: true }), { immediate: true });
 const fehler = computed(() => route.query.error_description as string | undefined);
 </script>
 
