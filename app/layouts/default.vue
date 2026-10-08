@@ -1,14 +1,35 @@
 <script setup lang="ts">
-const { laden: profilLaden } = useRolle();
-const { laden } = useBuchung();
+import type { Database } from '~/types/database.types';
+import type { Reservierung } from '~/types/raum';
 
-// ponytail: Daten werden beim Betreten der App geladen und danach lokal aktualisiert;
-// Änderungen anderer Nutzer erscheinen nach Neuladen. Bei Bedarf Supabase Realtime ergänzen.
-const { error, refresh, status } = await useAsyncData('daten', async () => {
-    await profilLaden();
-    const fehler = await laden();
-    if (fehler) throw fehler;
-    return true;
+const supabase = useSupabaseClient<Database>();
+const cache = useQueryCache();
+const { raeumeAbfrage, reservierungenAbfrage } = useBuchung();
+
+const fehler = computed(() => raeumeAbfrage.error.value ?? reservierungenAbfrage.error.value);
+const laedt = computed(
+    () => raeumeAbfrage.isLoading.value || reservierungenAbfrage.isLoading.value,
+);
+const erneut = () => Promise.all([raeumeAbfrage.refetch(), reservierungenAbfrage.refetch()]);
+
+// Live-Aktualisierung: Buchungen anderer erscheinen sofort (RLS gilt auch für Realtime)
+onMounted(() => {
+    const kanal = supabase
+        .channel('raumbuchung')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'reservierungen' }, (p) => {
+            cache.setQueryData<Reservierung[]>(RESERVIERUNGEN_KEY, (alt = []) => {
+                if (p.eventType === 'DELETE') return alt.filter((r) => r.id !== p.old.id);
+                const neu = ausZeile(
+                    p.new as Database['public']['Tables']['reservierungen']['Row'],
+                );
+                return [...alt.filter((r) => r.id !== neu.id), neu];
+            });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'raeume' }, () =>
+            cache.invalidateQueries({ key: RAEUME_KEY }),
+        )
+        .subscribe();
+    onBeforeUnmount(() => supabase.removeChannel(kanal));
 });
 </script>
 
@@ -16,13 +37,13 @@ const { error, refresh, status } = await useAsyncData('daten', async () => {
     <div class="min-h-screen">
         <AppHeader />
         <main class="mx-auto max-w-page p-8">
-            <UiAlert v-if="error">
+            <UiAlert v-if="fehler">
                 Die Daten konnten nicht geladen werden.
                 <button
                     type="button"
                     class="ml-2 font-semibold underline"
-                    :disabled="status === 'pending'"
-                    @click="refresh()"
+                    :disabled="laedt"
+                    @click="erneut"
                 >
                     Erneut versuchen
                 </button>
@@ -30,5 +51,6 @@ const { error, refresh, status } = await useAsyncData('daten', async () => {
             <slot v-else />
         </main>
         <ReservierungDialog />
+        <ReservierungAnsicht />
     </div>
 </template>

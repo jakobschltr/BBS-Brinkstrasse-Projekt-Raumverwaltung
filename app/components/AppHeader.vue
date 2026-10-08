@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { istFacility, name, profil } = useRolle();
+const { istFacility, name } = useRolle();
 const supabase = useSupabaseClient();
 
 const links = computed(() => [
@@ -11,7 +11,6 @@ const links = computed(() => [
 
 async function abmelden() {
     await supabase.auth.signOut();
-    profil.value = null;
     await navigateTo('/login');
 }
 </script>

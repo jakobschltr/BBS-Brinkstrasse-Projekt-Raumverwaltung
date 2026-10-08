@@ -1,13 +1,14 @@
 <script setup lang="ts">
-// Läuft bei jeder Navigation, auch beim Wechsel zwischen Räumen: unbekannte ID → 404
-definePageMeta({ validate: (route) => !!useBuchung().raum(Number(route.params.id)) });
-
 const route = useRoute();
 const router = useRouter();
-const { raeume, raum, oeffneDialog } = useBuchung();
+const { raeume, raum, oeffneDialog, raeumeAbfrage } = useBuchung();
 const woche = useDatumParam();
 
 const r = computed(() => raum(Number(route.params.id)));
+// Unbekannte ID → 404, erst nachdem die Räume geladen sind (auch beim Wechsel zwischen Räumen)
+await raeumeAbfrage.refresh();
+if (!r.value) throw createError({ statusCode: 404, statusMessage: 'Raum nicht gefunden' });
+watch(r, (x) => x || showError({ statusCode: 404, statusMessage: 'Raum nicht gefunden' }));
 useHead({ title: () => `${r.value?.name ?? 'Raum'} · SensorTec Raumbuchung` });
 
 const raumOptionen = computed(() =>

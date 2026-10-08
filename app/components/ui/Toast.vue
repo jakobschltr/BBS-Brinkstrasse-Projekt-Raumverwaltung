@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { toast } = useBuchung();
+const toast = useState<{ text: string; undo?: () => void } | null>('toast', () => null);
 watchDebounced(toast, () => (toast.value = null), { debounce: 6000 });
 </script>
 

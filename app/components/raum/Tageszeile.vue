@@ -2,7 +2,7 @@
 import type { Raum } from '~/types/raum';
 
 const { raum: r, datum } = defineProps<{ raum: Raum; datum: Datum }>();
-const { imRaum, oeffneAb, bearbeite, istMeine, darfBearbeiten } = useBuchung();
+const { imRaum, oeffneAb, zeige, istMeine } = useBuchung();
 const { heute, jetzt, tagVorbei, klickMinute } = useZeit();
 
 const res = computed(() => imRaum(r.id, datum));
@@ -68,16 +68,12 @@ function klick(e: MouseEvent) {
                 type="button"
                 :title="`${zeit(x.start)}–${zeit(x.ende)} · ${x.titel} · ${x.von}`"
                 class="absolute inset-y-1 flex flex-col justify-center overflow-hidden rounded-sm px-1.5 text-left text-xs leading-tight whitespace-nowrap text-surface"
-                :class="[
-                    istMeine(x) ? 'bg-primary' : 'bg-busy',
-                    darfBearbeiten(x) ? '' : 'cursor-default',
-                ]"
-                :aria-disabled="!darfBearbeiten(x) || undefined"
+                :class="istMeine(x) ? 'bg-primary' : 'bg-busy'"
                 :style="{
                     left: prozent(x.start),
                     width: `calc(${((x.ende - x.start) / TAG_SPANNE) * 100}% - 2px)`,
                 }"
-                @click.stop="bearbeite(x)"
+                @click.stop="zeige(x)"
             >
                 <span class="font-mono text-2xs opacity-85"
                     >{{ zeit(x.start) }}–{{ zeit(x.ende) }}</span

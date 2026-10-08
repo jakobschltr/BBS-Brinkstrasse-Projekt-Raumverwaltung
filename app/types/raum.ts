@@ -22,6 +22,7 @@ export interface Reservierung {
     ende: number;
     personen: number;
     titel: string;
+    beschreibung: string;
     /** Anzeigename der buchenden Person */
     von: string;
     userId: string;

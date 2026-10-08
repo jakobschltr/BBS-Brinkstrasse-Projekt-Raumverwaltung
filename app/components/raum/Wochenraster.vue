@@ -2,7 +2,7 @@
 import type { Raum } from '~/types/raum';
 
 const { raum: r, montag } = defineProps<{ raum: Raum; montag: Datum }>();
-const { imRaum, oeffneAb, bearbeite, istMeine, darfBearbeiten } = useBuchung();
+const { imRaum, oeffneAb, zeige, istMeine } = useBuchung();
 const { heute, jetzt, tagVorbei, klickMinute } = useZeit();
 
 const tage = computed(() =>
@@ -61,18 +61,14 @@ function klick(e: MouseEvent, datum: Datum) {
                     v-for="x in imRaum(r.id, t.iso)"
                     :key="x.id"
                     type="button"
-                    :title="`${x.titel} · ${x.von}`"
+                    :title="`${zeit(x.start)}–${zeit(x.ende)} · ${x.titel} · ${x.von}`"
                     class="absolute inset-x-1 flex flex-col gap-px overflow-hidden rounded-sm px-2 py-1 text-left text-surface"
-                    :class="[
-                        istMeine(x) ? 'bg-primary' : 'bg-busy',
-                        darfBearbeiten(x) ? '' : 'cursor-default',
-                    ]"
-                    :aria-disabled="!darfBearbeiten(x) || undefined"
+                    :class="istMeine(x) ? 'bg-primary' : 'bg-busy'"
                     :style="{
                         top: prozent(x.start),
                         height: `calc(${((x.ende - x.start) / TAG_SPANNE) * 100}% - 2px)`,
                     }"
-                    @click.stop="bearbeite(x)"
+                    @click.stop="zeige(x)"
                 >
                     <span class="font-mono text-2xs opacity-85"
                         >{{ zeit(x.start) }}–{{ zeit(x.ende) }}</span

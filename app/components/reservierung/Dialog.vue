@@ -1,10 +1,9 @@
 <script setup lang="ts">
-const { dialog: d, raeume, raum, konflikte, speichern } = useBuchung();
+const { dialog: d, raeume, raum, konflikte, speichern, speichert } = useBuchung();
 const { name } = useRolle();
 const { heute, vorbei, fruehestens } = useZeit();
 
 const versucht = ref(false);
-const speichert = ref(false);
 const serverFehler = ref<string | null>(null);
 // Neuer Entwurf → Validierungs- und Serverzustand zurücksetzen
 watch(
@@ -113,9 +112,11 @@ async function absenden() {
         versucht.value = true;
         return;
     }
-    speichert.value = true;
-    serverFehler.value = await speichern({ ...d.value, titel: d.value.titel.trim() });
-    speichert.value = false;
+    serverFehler.value = await speichern({
+        ...d.value,
+        titel: d.value.titel.trim(),
+        beschreibung: d.value.beschreibung.trim(),
+    });
 }
 </script>
 
@@ -173,6 +174,14 @@ async function absenden() {
                 placeholder="z. B. Abstimmung Wartungsvertrag Druckluft"
                 class="col-span-2"
                 :invalid="ohneTitel"
+            />
+            <UiTextarea
+                v-model="d.beschreibung"
+                label="Beschreibung (optional)"
+                placeholder="Agenda, Ansprechpartner, benötigte Technik …"
+                maxlength="2000"
+                rows="3"
+                class="col-span-2"
             />
         </form>
 

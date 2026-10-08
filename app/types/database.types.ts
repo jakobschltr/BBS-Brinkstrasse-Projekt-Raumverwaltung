@@ -105,6 +105,7 @@ export type Database = {
       }
       reservierungen: {
         Row: {
+          beschreibung: string
           created_at: string
           datum: string
           ende_min: number
@@ -117,6 +118,7 @@ export type Database = {
           von: string
         }
         Insert: {
+          beschreibung?: string
           created_at?: string
           datum: string
           ende_min: number
@@ -129,6 +131,7 @@ export type Database = {
           von?: string
         }
         Update: {
+          beschreibung?: string
           created_at?: string
           datum?: string
           ende_min?: number
