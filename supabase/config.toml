@@ -339,12 +339,12 @@ email_optional = false
 
 # GitHub OAuth. Client id and secret come from the project-root .env file.
 # Register this callback on the GitHub OAuth app:
-# http://127.0.0.1:54321/auth/v1/callback
+# http://localhost:54321/auth/v1/callback
 [auth.external.github]
 enabled = true
 client_id = "env(GITHUB_CLIENT_ID)"
 secret = "env(GITHUB_SECRET)"
-redirect_uri = "http://127.0.0.1:54321/auth/v1/callback"
+redirect_uri = "http://localhost:54321/auth/v1/callback"
 skip_nonce_check = false
 email_optional = true
 
@@ -354,7 +354,7 @@ email_optional = true
 enabled = true
 client_id = "env(GOOGLE_CLIENT_ID)"
 secret = "env(GOOGLE_CLIENT_SECRET)"
-redirect_uri = "http://127.0.0.1:54321/auth/v1/callback"
+redirect_uri = "http://localhost:54321/auth/v1/callback"
 skip_nonce_check = true
 email_optional = false
 
