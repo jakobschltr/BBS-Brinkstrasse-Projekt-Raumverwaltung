@@ -2,6 +2,7 @@
 useHead({ title: 'Meine Reservierungen · SensorTec Raumbuchung' });
 const { reservierungen } = useBuchung();
 const { name } = useRolle();
+const { heute, jetzt, tage, kw } = useZeit();
 
 const meine = computed(() =>
     reservierungen.value
@@ -9,17 +10,25 @@ const meine = computed(() =>
         .toSorted((a, b) => a.tag - b.tag || a.start - b.start),
 );
 const anstehend = computed(() =>
-    meine.value.filter((r) => r.tag > HEUTE || (r.tag === HEUTE && r.ende > JETZT)),
+    meine.value.filter(
+        (r) => r.tag > heute.value || (r.tag === heute.value && r.ende > jetzt.value),
+    ),
 );
 const vergangen = computed(() =>
     meine.value.filter((r) => !anstehend.value.includes(r)).toReversed(),
 );
 
 const gruppen = computed(() => {
-    const tage = [...new Set(anstehend.value.map((r) => r.tag))];
-    return tage.map((t) => ({
-        label: t === HEUTE ? 'Heute' : t === HEUTE + 1 ? 'Morgen' : (TAGE[t]?.lang ?? ''),
-        datum: `${TAGE[t]?.kurz} ${TAGE[t]?.datum}2026`,
+    const h = heute.value;
+    return [...new Set(anstehend.value.map((r) => r.tag))].map((t) => ({
+        // Am Wochenende ist heute = -1: dann gibt es kein "Heute"/"Morgen" in der angezeigten Woche
+        label:
+            h >= 0 && t === h
+                ? 'Heute'
+                : h >= 0 && t === h + 1
+                  ? 'Morgen'
+                  : (tage.value[t]?.lang ?? ''),
+        datum: `${tage.value[t]?.kurz} ${tage.value[t]?.datum}${tage.value[t]?.jahr}`,
         eintraege: anstehend.value.filter((r) => r.tag === t),
     }));
 });
@@ -32,7 +41,7 @@ const gruppen = computed(() => {
         <p class="mt-1 text-muted">
             {{
                 anstehend.length
-                    ? `${anstehend.length} anstehende Reservierungen in KW 41`
+                    ? `${anstehend.length} anstehende Reservierungen in KW ${kw}`
                     : 'Keine anstehenden Reservierungen'
             }}
         </p>

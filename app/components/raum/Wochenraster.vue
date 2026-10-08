@@ -2,19 +2,16 @@
 import type { Raum } from '~/types/raum';
 
 const { raum: r } = defineProps<{ raum: Raum }>();
-const { imRaum, oeffneDialog, bearbeite } = useBuchung();
+const { imRaum, oeffneAb, bearbeite, istMeine, darfBearbeiten } = useBuchung();
+const { heute, jetzt, tage, klickMinute } = useZeit();
+
+const tagVorbei = (tag: number) =>
+    tag < heute.value || (tag === heute.value && jetzt.value >= TAG_ENDE - 15);
 
 function klick(e: MouseEvent, tag: number) {
-    if (!r.aktiv || tag < HEUTE) return;
+    if (!r.aktiv || tagVorbei(tag)) return;
     const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const start = klickMinute((e.clientY - b.top) / b.height, tag);
-    oeffneDialog({
-        raumId: r.id,
-        tag,
-        start,
-        ende: Math.min(TAG_ENDE, start + 60),
-        personen: Math.min(4, r.kapazitaet),
-    });
+    oeffneAb(r.id, tag, klickMinute((e.clientY - b.top) / b.height, tag));
 }
 </script>
 
@@ -23,10 +20,10 @@ function klick(e: MouseEvent, tag: number) {
         <div class="grid-woche grid min-w-190">
             <div />
             <div
-                v-for="(t, i) in TAGE"
+                v-for="(t, i) in tage"
                 :key="t.kurz"
                 class="flex items-baseline gap-2 border-b border-ink p-2"
-                :class="i === HEUTE ? 'text-primary' : 'text-ink'"
+                :class="i === heute ? 'text-primary' : 'text-ink'"
             >
                 <span class="font-display text-base font-semibold tracking-caps uppercase">{{
                     t.kurz
@@ -43,19 +40,19 @@ function klick(e: MouseEvent, tag: number) {
                 >
             </div>
             <div
-                v-for="(t, i) in TAGE"
+                v-for="(t, i) in tage"
                 :key="t.kurz"
                 class="relative h-144 border-l border-line"
                 :class="[
                     r.aktiv ? 'bg-free-bg' : 'bg-gesperrt',
-                    r.aktiv && i >= HEUTE ? 'cursor-copy' : '',
+                    r.aktiv && !tagVorbei(i) ? 'cursor-copy' : '',
                 ]"
                 @click="klick($event, i)"
             >
                 <div class="raster-y pointer-events-none absolute inset-0" />
                 <div
                     class="pointer-events-none absolute inset-x-0 top-0 bg-past"
-                    :style="{ height: i < HEUTE ? '100%' : i === HEUTE ? prozent(JETZT) : '0%' }"
+                    :style="{ height: tagVorbei(i) ? '100%' : i === heute ? prozent(jetzt) : '0%' }"
                 />
                 <button
                     v-for="x in imRaum(r.id, i)"
@@ -63,7 +60,11 @@ function klick(e: MouseEvent, tag: number) {
                     type="button"
                     :title="`${x.titel} · ${x.von}`"
                     class="absolute inset-x-1 flex flex-col gap-px overflow-hidden rounded-sm px-2 py-1 text-left text-surface"
-                    :class="x.von === ICH ? 'bg-primary' : 'bg-busy'"
+                    :class="[
+                        istMeine(x) ? 'bg-primary' : 'bg-busy',
+                        darfBearbeiten(x) ? '' : 'cursor-default',
+                    ]"
+                    :aria-disabled="!darfBearbeiten(x) || undefined"
                     :style="{
                         top: prozent(x.start),
                         height: `calc(${((x.ende - x.start) / TAG_SPANNE) * 100}% - 2px)`,
@@ -77,9 +78,9 @@ function klick(e: MouseEvent, tag: number) {
                     <span class="text-xs opacity-80">{{ x.von }}</span>
                 </button>
                 <div
-                    v-if="i === HEUTE"
+                    v-if="i === heute"
                     class="pointer-events-none absolute inset-x-0 h-0.5 bg-primary"
-                    :style="{ top: prozent(JETZT) }"
+                    :style="{ top: prozent(jetzt) }"
                 />
             </div>
         </div>

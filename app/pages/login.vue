@@ -5,6 +5,11 @@ useHead({ title: 'Anmelden · SensorTec Raumbuchung' });
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
 const { raeume, belegtJetzt } = useBuchung();
+const { heute, jetzt, tage } = useZeit();
+const standText = computed(() => {
+    const t = tage.value[heute.value];
+    return `${t ? `${t.lang}, ${t.datum}${t.jahr}` : 'Wochenende'} · ${zeit(jetzt.value)}`;
+});
 
 const fehler = ref('');
 const laedt = ref<'github' | 'google' | null>(null);
@@ -75,10 +80,7 @@ async function mitAnbieter(provider: 'github' | 'google') {
             class="flex flex-1 basis-105 flex-col justify-end gap-6 p-12"
             aria-label="Aktuelle Raumverfügbarkeit"
         >
-            <UiKicker
-                >Stand {{ TAGE[HEUTE]?.lang }}, {{ TAGE[HEUTE]?.datum }}2026 ·
-                {{ zeit(JETZT) }}</UiKicker
-            >
+            <UiKicker>Stand {{ standText }}</UiKicker>
             <dl class="flex max-w-140 flex-col">
                 <div
                     v-for="s in stand"

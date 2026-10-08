@@ -4,6 +4,7 @@ import type { Raum } from '~/types/raum';
 definePageMeta({ middleware: 'facility' });
 useHead({ title: 'Verwaltung · SensorTec Raumbuchung' });
 const { raeume, reservierungen, raum, bearbeite, storniere, meldung } = useBuchung();
+const { tage, vorbei } = useZeit();
 
 const tab = ref<'raeume' | 'res'>('raeume');
 const entwurf = ref<Raum | null>(null);
@@ -27,13 +28,25 @@ function neuerRaum() {
 function raumSpeichern() {
     const e = entwurf.value;
     if (!e) return;
-    if (!e.name.trim() || !e.code.trim()) {
+    const raumDaten = { ...e, name: e.name.trim(), code: e.code.trim(), hinweis: e.hinweis.trim() };
+    if (!raumDaten.name || !raumDaten.code) {
         meldung('Name und Raumnummer sind Pflichtfelder.');
         return;
     }
-    if (e.id) raeume.value = raeume.value.map((r) => (r.id === e.id ? { ...e } : r));
-    else raeume.value.push({ ...e, id: Math.max(...raeume.value.map((r) => r.id)) + 1 });
-    meldung(`Gespeichert: ${e.name}`);
+    if (!Number.isInteger(raumDaten.kapazitaet) || raumDaten.kapazitaet < 1) {
+        meldung('Die Kapazität muss eine ganze Zahl ab 1 sein.');
+        return;
+    }
+    const doppelt = raeume.value.some(
+        (r) => r.id !== e.id && r.code.toLowerCase() === raumDaten.code.toLowerCase(),
+    );
+    if (doppelt) {
+        meldung(`Die Raumnummer ${raumDaten.code} ist bereits vergeben.`);
+        return;
+    }
+    if (e.id) raeume.value = raeume.value.map((r) => (r.id === e.id ? raumDaten : r));
+    else raeume.value.push({ ...raumDaten, id: Math.max(0, ...raeume.value.map((r) => r.id)) + 1 });
+    meldung(`Gespeichert: ${raumDaten.name}`);
     entwurf.value = null;
 }
 
@@ -62,8 +75,8 @@ const gefiltert = computed(() => {
 });
 const leerText = computed(() =>
     suche.value
-        ? `Keine Reservierung passt zu „${suche.value}“${tag.value >= 0 ? ` am ${TAGE[tag.value]?.lang}` : ''}.`
-        : `Für ${tag.value >= 0 ? TAGE[tag.value]?.lang : 'diese Woche'} gibt es keine Reservierungen.`,
+        ? `Keine Reservierung passt zu „${suche.value}“${tag.value >= 0 ? ` am ${tage.value[tag.value]?.lang}` : ''}.`
+        : `Für ${tag.value >= 0 ? tage.value[tag.value]?.lang : 'diese Woche'} gibt es keine Reservierungen.`,
 );
 </script>
 
@@ -165,7 +178,7 @@ const leerText = computed(() =>
                     label="Tag"
                     :options="[
                         { value: -1, label: 'Alle' },
-                        ...TAGE.map((d, i) => ({ value: i, label: `${d.kurz} ${d.datum}` })),
+                        ...tage.map((d, i) => ({ value: i, label: `${d.kurz} ${d.datum}` })),
                     ]"
                 />
                 <label class="shrink grow-0 basis-80">
@@ -198,10 +211,10 @@ const leerText = computed(() =>
                             v-for="r in gefiltert"
                             :key="r.id"
                             class="grid-reservierungen grid min-h-13 items-center gap-4 border-b border-line"
-                            :class="r.tag < HEUTE ? 'text-muted' : 'text-ink'"
+                            :class="vorbei(r.tag, r.ende) ? 'text-muted' : 'text-ink'"
                         >
                             <td class="font-mono text-label">
-                                {{ TAGE[r.tag]?.kurz }} {{ TAGE[r.tag]?.datum }}
+                                {{ tage[r.tag]?.kurz }} {{ tage[r.tag]?.datum }}
                             </td>
                             <td class="font-mono text-label">
                                 {{ zeit(r.start) }}–{{ zeit(r.ende) }}
@@ -215,14 +228,18 @@ const leerText = computed(() =>
                             <td>{{ r.titel }}</td>
                             <td class="text-sm">{{ r.von }}</td>
                             <td class="flex justify-end gap-1">
-                                <UiButton variant="link" @click="bearbeite(r)">Bearbeiten</UiButton>
-                                <UiButton
-                                    variant="danger-link"
-                                    class="font-normal"
-                                    @click="storniere(r.id)"
-                                >
-                                    Stornieren
-                                </UiButton>
+                                <template v-if="!vorbei(r.tag, r.ende)">
+                                    <UiButton variant="link" @click="bearbeite(r)"
+                                        >Bearbeiten</UiButton
+                                    >
+                                    <UiButton
+                                        variant="danger-link"
+                                        class="font-normal"
+                                        @click="storniere(r.id)"
+                                    >
+                                        Stornieren
+                                    </UiButton>
+                                </template>
                             </td>
                         </tr>
                     </tbody>

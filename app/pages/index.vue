@@ -1,10 +1,11 @@
 <script setup lang="ts">
 useHead({ title: 'Belegung · SensorTec Raumbuchung' });
 const { raeume, reservierungen, belegtJetzt } = useBuchung();
+const { heute, jetzt, tage, tagOptionen } = useZeit();
 
-const tag = ref(HEUTE);
+const tag = ref(Math.max(heute.value, 0));
 const gebaeude = ref<'Alle' | 'A' | 'B'>('Alle');
-const istHeute = computed(() => tag.value === HEUTE);
+const istHeute = computed(() => tag.value === heute.value);
 
 const gruppen = computed(() =>
     (['A', 'B'] as const)
@@ -20,9 +21,9 @@ const gruppen = computed(() =>
 const zusammenfassung = computed(() => {
     const aktiv = raeume.value.filter((r) => r.aktiv);
     if (istHeute.value)
-        return `${aktiv.filter((r) => !belegtJetzt(r.id)).length} von ${aktiv.length} Räumen jetzt frei · Stand ${zeit(JETZT)} Uhr`;
+        return `${aktiv.filter((r) => !belegtJetzt(r.id)).length} von ${aktiv.length} Räumen jetzt frei · Stand ${zeit(jetzt.value)} Uhr`;
     const anzahl = reservierungen.value.filter((x) => x.tag === tag.value).length;
-    return `${anzahl} Reservierungen in ${aktiv.length} Räumen${tag.value < HEUTE ? ' · vergangen' : ''}`;
+    return `${anzahl} Reservierungen in ${aktiv.length} Räumen${tag.value < heute.value ? ' · vergangen' : ''}`;
 });
 </script>
 
@@ -32,9 +33,8 @@ const zusammenfassung = computed(() => {
             <div>
                 <UiKicker>Belegungsübersicht</UiKicker>
                 <h1 id="titel" class="mt-1 font-display text-h1 leading-tight font-semibold">
-                    {{ TAGE[tag]?.lang }}, {{ TAGE[tag]?.datum }}2026{{
-                        istHeute ? ' · heute' : ''
-                    }}
+                    {{ tage[tag]?.lang }}, {{ tage[tag]?.datum }}{{ tage[tag]?.jahr
+                    }}{{ istHeute ? ' · heute' : '' }}
                 </h1>
                 <p class="mt-1 text-muted">{{ zusammenfassung }}</p>
             </div>

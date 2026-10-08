@@ -15,7 +15,7 @@ export interface Raum {
 export interface Reservierung {
     id: number;
     raumId: number;
-    /** Index in TAGE (0 = Montag) */
+    /** Wochentag der angezeigten Woche (0 = Montag), siehe useZeit */
     tag: number;
     /** Minuten seit 00:00 */
     start: number;

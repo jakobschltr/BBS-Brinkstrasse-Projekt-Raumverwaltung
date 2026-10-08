@@ -1,15 +1,14 @@
 <script setup lang="ts">
 const { dialog: d, raeume, raum, konflikte, speichern } = useBuchung();
 const { name } = useRolle();
+const { tage, ersterTag, vorbei, fruehestens } = useZeit();
 const versucht = ref(false);
 watch(d, (neu, alt) => !neu || neu === alt || (versucht.value = false));
 
 const rm = computed(() => d.value && raum(d.value.raumId));
 const dauer = computed(() => (d.value ? Math.max(15, d.value.ende - d.value.start) : 60));
 const zeitFalsch = computed(() => !!d.value && d.value.ende <= d.value.start);
-const vergangen = computed(
-    () => !!d.value && (d.value.tag < HEUTE || (d.value.tag === HEUTE && d.value.start < JETZT)),
-);
+const vergangen = computed(() => !!d.value && vorbei(d.value.tag, d.value.start));
 const konflikt = computed(() =>
     !d.value || zeitFalsch.value
         ? []
@@ -37,11 +36,7 @@ const slots = computed(() => {
     const e = d.value;
     if (!e || !konflikt.value.length) return [];
     const frei: number[] = [];
-    for (
-        let s = e.tag === HEUTE ? Math.ceil(JETZT / 15) * 15 : TAG_START;
-        s + dauer.value <= TAG_ENDE;
-        s += 15
-    )
+    for (let s = fruehestens(e.tag); s + dauer.value <= TAG_ENDE; s += 15)
         if (!konflikte(e.raumId, e.tag, s, s + dauer.value, e.id).length) frei.push(s);
     const raender = frei.filter((s, i) => frei[i - 1] !== s - 15 || frei[i + 1] !== s + 15);
     return [...new Set(raender)]
@@ -75,14 +70,14 @@ const ok = computed(
 );
 
 const raumOptionen = computed(() =>
-    [...raeume.value]
+    raeume.value
         .toSorted((a, b) => a.code.localeCompare(b.code))
         .map((r) => ({ value: r.id, label: `${r.name} · ${r.code} · ${r.kapazitaet} P.` })),
 );
 const tagOpt = computed(() =>
-    TAGE.map((t, i) => ({ value: i, label: `${t.lang}, ${t.datum}` })).filter(
-        (o) => o.value >= HEUTE || o.value === d.value?.tag,
-    ),
+    tage.value
+        .map((t, i) => ({ value: i, label: `${t.lang}, ${t.datum}` }))
+        .filter((o) => o.value >= ersterTag.value || o.value === d.value?.tag),
 );
 
 function setzeStart(v: number) {
@@ -129,7 +124,7 @@ function absenden() {
             <UiSelect
                 :model-value="d.start"
                 label="Von"
-                :options="zeitOptionen"
+                :options="startOptionen"
                 mono
                 :invalid="!!konflikt.length || zeitFalsch || vergangen"
                 @update:model-value="setzeStart"
@@ -137,7 +132,7 @@ function absenden() {
             <UiSelect
                 v-model="d.ende"
                 label="Bis"
-                :options="zeitOptionen"
+                :options="endeOptionen"
                 mono
                 :invalid="!!konflikt.length || zeitFalsch || vergangen"
             />
@@ -166,7 +161,7 @@ function absenden() {
                 </div>
                 <template v-if="slots.length">
                     <UiKicker class="mt-4">
-                        Freie Zeiten ({{ dauer }} Min.) am {{ TAGE[d.tag]?.lang }}
+                        Freie Zeiten ({{ dauer }} Min.) am {{ tage[d.tag]?.lang }}
                     </UiKicker>
                     <div class="mt-1.5 flex flex-wrap gap-2">
                         <button
@@ -201,12 +196,12 @@ function absenden() {
 
         <div v-if="ok" class="mt-5 flex items-center gap-2 text-sm text-free">
             <span class="size-2 rounded-full bg-free" />
-            Raum ist am {{ TAGE[d.tag]?.lang }} von {{ zeit(d.start) }} bis {{ zeit(d.ende) }} Uhr
+            Raum ist am {{ tage[d.tag]?.lang }} von {{ zeit(d.start) }} bis {{ zeit(d.ende) }} Uhr
             frei.
         </div>
 
         <template #footer>
-            <span class="text-label text-muted">Gebucht für {{ name }}</span>
+            <span class="text-label text-muted">Gebucht für {{ d.von ?? name }}</span>
             <div class="flex gap-2">
                 <UiButton variant="ghost" @click="d = null">Abbrechen</UiButton>
                 <UiButton type="submit" form="reservierung" class="px-6" :disabled="!ok">

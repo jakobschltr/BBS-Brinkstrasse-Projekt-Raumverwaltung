@@ -1,11 +1,3 @@
-export const TAGE = [
-    { kurz: 'Mo', lang: 'Montag', datum: '05.10.' },
-    { kurz: 'Di', lang: 'Dienstag', datum: '06.10.' },
-    { kurz: 'Mi', lang: 'Mittwoch', datum: '07.10.' },
-    { kurz: 'Do', lang: 'Donnerstag', datum: '08.10.' },
-    { kurz: 'Fr', lang: 'Freitag', datum: '09.10.' },
-];
-
 export const AUSSTATTUNG: Record<string, string> = {
     Videokonferenz: 'Videokonferenztechnik',
     Projektor: 'Projektor',
@@ -17,17 +9,18 @@ export const AUSSTATTUNG: Record<string, string> = {
 export const TAG_START = 420; // 07:00
 export const TAG_ENDE = 1140; // 19:00
 export const TAG_SPANNE = TAG_ENDE - TAG_START;
-/** Platzhalter: "jetzt" = Dienstag 10:20 */
-export const HEUTE = 1;
-export const JETZT = 620;
-export const ICH = 'Jana Hoffmann';
 
 export const zeit = (m: number) =>
     `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-export const prozent = (m: number) => `${((m - TAG_START) / TAG_SPANNE) * 100}%`;
+/** Position auf der Zeitleiste, auf den sichtbaren Tag begrenzt */
+export const prozent = (m: number) =>
+    `${((Math.min(Math.max(m, TAG_START), TAG_ENDE) - TAG_START) / TAG_SPANNE) * 100}%`;
 
 export const STUNDEN = Array.from({ length: 13 }, (_, i) => 7 + i);
-export const ZEITEN = Array.from({ length: TAG_SPANNE / 15 + 1 }, (_, i) => TAG_START + i * 15);
+const ZEITEN = Array.from({ length: TAG_SPANNE / 15 + 1 }, (_, i) => TAG_START + i * 15);
+// Beginn frühestens 07:00 und spätestens 18:45, Ende frühestens 07:15
+export const startOptionen = ZEITEN.slice(0, -1).map((m) => ({ value: m, label: zeit(m) }));
+export const endeOptionen = ZEITEN.slice(1).map((m) => ({ value: m, label: zeit(m) }));
 
 /** Kurzform ohne führende Null und ohne ":00", z. B. 14 oder 9:30 */
 export const kurzzeit = (m: number) =>
@@ -37,12 +30,65 @@ export const stunden = (m: number) =>
 export const standort = (r: { gebaeude: string; etage: string }) =>
     `Gebäude ${r.gebaeude}, ${r.etage}`;
 
-/** Klickposition (Anteil 0–1) auf Zeitleiste → Startminute im 30-Min-Raster, heute nicht vor jetzt */
-export function klickMinute(anteil: number, tag: number) {
-    const m = TAG_START + Math.floor((anteil * TAG_SPANNE) / 30) * 30;
-    return tag === HEUTE && m < JETZT ? Math.ceil(JETZT / 15) * 15 : m;
+const WOCHENTAGE = [
+    { kurz: 'Mo', lang: 'Montag' },
+    { kurz: 'Di', lang: 'Dienstag' },
+    { kurz: 'Mi', lang: 'Mittwoch' },
+    { kurz: 'Do', lang: 'Donnerstag' },
+    { kurz: 'Fr', lang: 'Freitag' },
+];
+
+export interface Zeitstand {
+    /** Montag der angezeigten Woche, YYYY-MM-DD */
+    montag: string;
+    /** Index des heutigen Tags (0 = Mo); -1 am Wochenende, dann wird die nächste Woche gezeigt */
+    heute: number;
+    /** Minuten seit 00:00 */
+    jetzt: number;
 }
 
-export const tagOptionen = (ab = 0) =>
-    TAGE.map((d, i) => ({ value: i, label: d.kurz, sub: d.datum })).filter((o) => o.value >= ab);
-export const zeitOptionen = ZEITEN.map((m) => ({ value: m, label: zeit(m) }));
+/** Aktueller Stand in deutscher Zeit, unabhängig von der Zeitzone des Servers */
+export function zeitstand(datum: Date): Zeitstand {
+    const teile: Record<string, number> = Object.fromEntries(
+        new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Europe/Berlin',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+        })
+            .formatToParts(datum)
+            .map((t) => [t.type, Number(t.value)]),
+    );
+    const { year = 0, month = 1, day = 1, hour = 0, minute = 0 } = teile;
+    const tag = new Date(Date.UTC(year, month - 1, day));
+    const wochentag = (tag.getUTCDay() + 6) % 7; // 0 = Montag
+    const wochenende = wochentag > 4;
+    const montag = new Date(tag);
+    montag.setUTCDate(tag.getUTCDate() - wochentag + (wochenende ? 7 : 0));
+    return {
+        montag: montag.toISOString().slice(0, 10),
+        heute: wochenende ? -1 : wochentag,
+        jetzt: hour * 60 + minute,
+    };
+}
+
+export function wochentage(montag: string) {
+    return WOCHENTAGE.map((t, i) => {
+        const d = new Date(`${montag}T00:00:00Z`);
+        d.setUTCDate(d.getUTCDate() + i);
+        const tt = String(d.getUTCDate()).padStart(2, '0');
+        const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+        return { kurz: t.kurz, lang: t.lang, datum: `${tt}.${mm}.`, jahr: d.getUTCFullYear() };
+    });
+}
+
+/** ISO-Kalenderwoche eines Montags */
+export function kalenderwoche(montag: string) {
+    const d = new Date(`${montag}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 3); // Donnerstag derselben Woche bestimmt das Jahr
+    const jan1 = Date.UTC(d.getUTCFullYear(), 0, 1);
+    return Math.floor((d.getTime() - jan1) / 86_400_000 / 7) + 1;
+}

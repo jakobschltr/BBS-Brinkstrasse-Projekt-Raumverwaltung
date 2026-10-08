@@ -11,7 +11,8 @@
         "lint:fix": "oxlint --fix",
         "generate": "nuxt generate",
         "preview": "nuxt preview",
-        "postinstall": "nuxt prepare"
+        "postinstall": "nuxt prepare",
+        "test": "bun test tests"
     },
     "dependencies": {
         "@nuxt/fonts": "0.14.0",

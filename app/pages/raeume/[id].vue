@@ -1,14 +1,17 @@
 <script setup lang="ts">
-const route = useRoute();
-const { raeume, raum, oeffneDialog } = useBuchung();
+// Läuft bei jeder Navigation, auch beim Wechsel zwischen Räumen: unbekannte ID → 404
+definePageMeta({ validate: (route) => !!useBuchung().raum(Number(route.params.id)) });
 
-const id = computed(() => Number(route.params.id));
-const r = computed(() => raum(id.value));
-if (!r.value) throw createError({ statusCode: 404, statusMessage: 'Raum nicht gefunden' });
+const route = useRoute();
+const router = useRouter();
+const { raeume, raum, oeffneDialog } = useBuchung();
+const { tage, kw } = useZeit();
+
+const r = computed(() => raum(Number(route.params.id)));
 useHead({ title: () => `${r.value?.name ?? 'Raum'} · SensorTec Raumbuchung` });
 
 const raumOptionen = computed(() =>
-    [...raeume.value]
+    raeume.value
         .toSorted((a, b) => a.code.localeCompare(b.code))
         .map((x) => ({ value: x.id, label: `${x.name} · ${x.code} · ${x.kapazitaet} P.` })),
 );
@@ -21,7 +24,9 @@ const angaben = computed(() =>
               { l: 'Ausstattung', v: r.value.ausstattung.join(', '), farbe: 'text-ink' },
               {
                   l: 'Status',
-                  v: r.value.aktiv ? 'buchbar' : `gesperrt · ${r.value.hinweis}`,
+                  v: r.value.aktiv
+                      ? 'buchbar'
+                      : ['gesperrt', r.value.hinweis].filter(Boolean).join(' · '),
                   farbe: r.value.aktiv ? 'text-free' : 'text-danger',
               },
           ]
@@ -29,7 +34,13 @@ const angaben = computed(() =>
 );
 
 function reservieren() {
-    if (r.value) oeffneDialog({ raumId: r.value.id, personen: Math.min(4, r.value.kapazitaet) });
+    if (r.value) oeffneDialog({ raumId: r.value.id });
+}
+
+// Direkt aufgerufen (kein Verlauf in der App): zur Raumsuche statt aus der App heraus
+function zurueck() {
+    if (window.history.state?.back) router.back();
+    else navigateTo('/raeume');
 }
 </script>
 
@@ -38,7 +49,7 @@ function reservieren() {
         <button
             type="button"
             class="inline-flex min-h-8 items-center gap-1 text-sm text-primary hover:text-ink"
-            @click="$router.back()"
+            @click="zurueck"
         >
             <Icon name="lucide:arrow-left" /> Zurück
         </button>
@@ -72,7 +83,10 @@ function reservieren() {
         <div class="mb-3 flex flex-wrap items-baseline justify-between gap-3">
             <h2 class="font-display text-2xl font-semibold">
                 Wochenbelegung
-                <span class="font-mono text-sm font-normal text-muted">KW 41 · 05.–09.10.2026</span>
+                <span class="font-mono text-sm font-normal text-muted"
+                    >KW {{ kw }} · {{ tage[0]?.datum }}–{{ tage[4]?.datum
+                    }}{{ tage[4]?.jahr }}</span
+                >
             </h2>
             <span class="text-label text-muted">Freie Zeit anklicken, um zu reservieren</span>
         </div>

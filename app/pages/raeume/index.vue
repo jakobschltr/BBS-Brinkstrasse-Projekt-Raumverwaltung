@@ -3,6 +3,7 @@ import type { Raum } from '~/types/raum';
 
 useHead({ title: 'Raumsuche · SensorTec Raumbuchung' });
 const { raeume, konflikte, imRaum, oeffneDialog } = useBuchung();
+const { tage, ersterTag, vorbei, fruehestens, tagOptionen } = useZeit();
 
 interface Suche {
     tag: number;
@@ -12,10 +13,12 @@ interface Suche {
     ausstattung: string[];
     gebaeude: 'Alle' | 'A' | 'B';
 }
+// Standard: nächste volle halbe Stunde am ersten buchbaren Tag, eine Stunde lang
+const startVorschlag = Math.min(Math.ceil(fruehestens(ersterTag.value) / 30) * 30, TAG_ENDE - 60);
 const q = reactive<Suche>({
-    tag: HEUTE,
-    von: 840,
-    bis: 900,
+    tag: ersterTag.value,
+    von: startVorschlag,
+    bis: startVorschlag + 60,
     personen: 6,
     ausstattung: [],
     gebaeude: 'Alle',
@@ -25,9 +28,11 @@ const ZULETZT: Suche[] = [
     { personen: 12, ausstattung: ['Videokonferenz'], gebaeude: 'Alle', tag: 1, von: 840, bis: 960 },
     { personen: 4, ausstattung: ['Bildschirm'], gebaeude: 'A', tag: 2, von: 600, bis: 660 },
 ];
+const zuletzt = computed(() => ZULETZT.filter((s) => !vorbei(s.tag, s.von)));
 
 const dauer = computed(() => Math.max(15, q.bis - q.von));
-const gueltig = computed(() => q.bis > q.von);
+const imVorbei = computed(() => vorbei(q.tag, q.von));
+const gueltig = computed(() => q.bis > q.von && !imVorbei.value);
 const passtGrund = (r: Raum) =>
     r.aktiv && r.kapazitaet >= q.personen && (q.gebaeude === 'Alle' || r.gebaeude === q.gebaeude);
 const hatAusstattung = (r: Raum) => q.ausstattung.every((e) => r.ausstattung.includes(e));
@@ -85,8 +90,8 @@ const alternativen = computed(() => {
 const kriterien = (s: Suche, kurz = false) =>
     [
         kurz
-            ? `${TAGE[s.tag]?.kurz} ${zeit(s.von)}–${zeit(s.bis)}`
-            : `${TAGE[s.tag]?.lang}, ${TAGE[s.tag]?.datum} · ${zeit(s.von)}–${zeit(s.bis)} Uhr`,
+            ? `${tage.value[s.tag]?.kurz} ${zeit(s.von)}–${zeit(s.bis)}`
+            : `${tage.value[s.tag]?.lang}, ${tage.value[s.tag]?.datum} · ${zeit(s.von)}–${zeit(s.bis)} Uhr`,
         kurz ? `ab ${s.personen} Pers.` : `ab ${s.personen} Personen`,
         s.ausstattung.join(', '),
         s.gebaeude === 'Alle' ? '' : kurz ? `Geb. ${s.gebaeude}` : `Gebäude ${s.gebaeude}`,
@@ -95,12 +100,13 @@ const kriterien = (s: Suche, kurz = false) =>
         .join(' · ');
 
 const leerText = computed(() => {
-    if (!gueltig.value) return 'Das Ende des Zeitraums muss nach dem Beginn liegen.';
+    if (q.bis <= q.von) return 'Das Ende des Zeitraums muss nach dem Beginn liegen.';
+    if (imVorbei.value) return `Der Beginn ${zeit(q.von)} Uhr liegt in der Vergangenheit.`;
     const mit = q.ausstattung.length
         ? ` mit ${q.ausstattung.map((e) => AUSSTATTUNG[e]).join(' und ')}`
         : '';
     const wo = q.gebaeude === 'Alle' ? '' : ` in Gebäude ${q.gebaeude}`;
-    return `Für ${TAGE[q.tag]?.lang} ${kurzzeit(q.von)} bis ${kurzzeit(q.bis)} Uhr ist kein Raum${mit} für ${q.personen} Personen${wo} frei.`;
+    return `Für ${tage.value[q.tag]?.lang} ${kurzzeit(q.von)} bis ${kurzzeit(q.bis)} Uhr ist kein Raum${mit} für ${q.personen} Personen${wo} frei.`;
 });
 
 function setzeVon(v: number) {
@@ -134,14 +140,14 @@ const reservieren = (r: Raum, start = q.von, ende = q.bis) =>
                 label="Tag"
                 show-label
                 stretch
-                :options="tagOptionen(HEUTE)"
+                :options="tagOptionen(ersterTag)"
             />
             <fieldset class="flex flex-col gap-2">
                 <legend class="label-caps mb-2">Zeitraum</legend>
                 <div class="flex items-center gap-2">
                     <UiSelect
                         :model-value="q.von"
-                        :options="zeitOptionen"
+                        :options="startOptionen"
                         mono
                         class="flex-1"
                         label="Von"
@@ -151,7 +157,7 @@ const reservieren = (r: Raum, start = q.von, ende = q.bis) =>
                     <span class="text-muted">bis</span>
                     <UiSelect
                         v-model="q.bis"
-                        :options="zeitOptionen"
+                        :options="endeOptionen"
                         mono
                         class="flex-1"
                         label="Bis"
@@ -182,10 +188,10 @@ const reservieren = (r: Raum, start = q.von, ende = q.bis) =>
                     { value: 'B', label: 'Geb. B' },
                 ]"
             />
-            <div class="flex flex-col gap-1 border-t border-line pt-4">
+            <div v-if="zuletzt.length" class="flex flex-col gap-1 border-t border-line pt-4">
                 <h2 class="label-caps mb-1">Zuletzt gesucht</h2>
                 <button
-                    v-for="s in ZULETZT"
+                    v-for="s in zuletzt"
                     :key="kriterien(s, true)"
                     type="button"
                     class="min-h-control py-2 text-left text-sm text-primary hover:text-ink"
