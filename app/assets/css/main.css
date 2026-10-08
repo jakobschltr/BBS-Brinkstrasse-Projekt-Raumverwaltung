@@ -1,0 +1,144 @@
+@import 'tailwindcss';
+
+@font-face {
+    font-family: 'Barlow';
+    font-weight: 400;
+    src: url('~/assets/fonts/Barlow-400.woff2') format('woff2');
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Barlow';
+    font-weight: 500;
+    src: url('~/assets/fonts/Barlow-500.woff2') format('woff2');
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Barlow';
+    font-weight: 600;
+    src: url('~/assets/fonts/Barlow-600.woff2') format('woff2');
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Barlow Condensed';
+    font-weight: 600;
+    src: url('~/assets/fonts/BarlowCondensed-600.woff2') format('woff2');
+    font-display: swap;
+}
+@font-face {
+    font-family: 'IBM Plex Mono';
+    font-weight: 400;
+    src: url('~/assets/fonts/IBMPlexMono-400.woff2') format('woff2');
+    font-display: swap;
+}
+@font-face {
+    font-family: 'IBM Plex Mono';
+    font-weight: 500;
+    src: url('~/assets/fonts/IBMPlexMono-500.woff2') format('woff2');
+    font-display: swap;
+}
+
+@theme {
+    --font-sans: 'Barlow', sans-serif;
+    --font-display: 'Barlow Condensed', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+
+    --color-bg: #f3f4f5;
+    --color-surface: #ffffff;
+    --color-ink: #1a1c1e;
+    --color-muted: #5b5f63;
+    --color-line: #d8dbdf;
+    --color-line-soft: #e5e7ea;
+    --color-primary: #0e518d;
+    --color-primary-hover: #0a3f6e;
+    --color-primary-soft: #8da6be;
+    --color-free: #2f7d4f;
+    --color-free-bg: #e3f0e7;
+    --color-free-line: #b9d6c3;
+    --color-busy: #3a3f45;
+    --color-danger: #b42318;
+    --color-danger-bg: #fbe9e7;
+    --color-scrim: rgb(26 28 30 / 0.45);
+    --color-past: rgb(243 244 245 / 0.75);
+    --color-grid: rgb(26 28 30 / 0.12);
+
+    --tracking-caps: 0.04em;
+    --tracking-logo: 0.06em;
+    --container-page: 1480px;
+
+    --radius-sm: 2px;
+    --shadow-modal: 0 24px 64px rgb(26 28 30 / 0.28);
+
+    --text-2xs: 11px;
+    --text-label: 13px;
+    --text-xs: 12px;
+    --text-sm: 14px;
+    --text-base: 15px;
+    --text-lg: 17px;
+    --text-xl: 18px;
+    --text-name: 19px;
+    --text-title: 20px;
+    --text-stat: 22px;
+    --text-2xl: 24px;
+    --text-h2: 30px;
+    --text-h1: 36px;
+    --text-hero: 40px;
+    --text-detail: 44px;
+
+    --spacing-control: 44px;
+}
+
+@layer base {
+    body {
+        background: var(--color-bg);
+        color: var(--color-ink);
+        font-family: var(--font-sans);
+        font-size: var(--text-base);
+        line-height: 1.4;
+        -webkit-font-smoothing: antialiased;
+    }
+    button,
+    input,
+    select {
+        font-family: inherit;
+    }
+    button {
+        cursor: pointer;
+    }
+    :focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+}
+
+@utility label-caps {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: var(--text-label);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--color-muted);
+}
+
+/* Schraffur für gesperrte Räume */
+@utility bg-gesperrt {
+    background: repeating-linear-gradient(
+        45deg,
+        var(--color-line-soft) 0 6px,
+        var(--color-bg) 6px 12px
+    );
+}
+/* Stundenraster der Zeitleisten */
+@utility raster-x {
+    background-image: repeating-linear-gradient(
+        to right,
+        var(--color-grid) 0 1px,
+        transparent 1px calc(100% / 12)
+    );
+}
+@utility raster-y {
+    background-image: repeating-linear-gradient(
+        to bottom,
+        var(--color-grid) 0 1px,
+        transparent 1px calc(100% / 12)
+    );
+}
