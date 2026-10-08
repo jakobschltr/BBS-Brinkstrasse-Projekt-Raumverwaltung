@@ -24,7 +24,12 @@ export default defineNuxtConfig({
     },
 
     icon: {
-        serverBundle: { collections: ['lucide'] },
+        serverBundle: {
+            collections: [
+                'lucide',
+                'simple-icons',
+            ],
+        },
     },
 
     // Schriften liegen lokal in app/assets/fonts (@font-face in main.css)

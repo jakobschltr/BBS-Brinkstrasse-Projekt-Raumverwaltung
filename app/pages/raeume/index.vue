@@ -1,0 +1,298 @@
+<script setup lang="ts">
+import type { Raum } from '~/types/raum';
+
+useHead({ title: 'Raumsuche · SensorTec Raumbuchung' });
+const { raeume, konflikte, imRaum, oeffneDialog } = useBuchung();
+
+interface Suche {
+    tag: number;
+    von: number;
+    bis: number;
+    personen: number;
+    ausstattung: string[];
+    gebaeude: 'Alle' | 'A' | 'B';
+}
+const q = reactive<Suche>({
+    tag: HEUTE,
+    von: 840,
+    bis: 900,
+    personen: 6,
+    ausstattung: [],
+    gebaeude: 'Alle',
+});
+// Platzhalter, später aus dem Suchverlauf des Nutzers
+const ZULETZT: Suche[] = [
+    { personen: 12, ausstattung: ['Videokonferenz'], gebaeude: 'Alle', tag: 1, von: 840, bis: 960 },
+    { personen: 4, ausstattung: ['Bildschirm'], gebaeude: 'A', tag: 2, von: 600, bis: 660 },
+];
+
+const dauer = computed(() => Math.max(15, q.bis - q.von));
+const gueltig = computed(() => q.bis > q.von);
+const passtGrund = (r: Raum) =>
+    r.aktiv && r.kapazitaet >= q.personen && (q.gebaeude === 'Alle' || r.gebaeude === q.gebaeude);
+const hatAusstattung = (r: Raum) => q.ausstattung.every((e) => r.ausstattung.includes(e));
+const istFrei = (r: Raum) => !konflikte(r.id, q.tag, q.von, q.bis).length;
+
+const kandidaten = computed(() => raeume.value.filter((r) => passtGrund(r) && hatAusstattung(r)));
+const frei = computed(() =>
+    gueltig.value
+        ? kandidaten.value.filter(istFrei).toSorted((a, b) => a.kapazitaet - b.kapazitaet)
+        : [],
+);
+const belegt = computed(() => (gueltig.value ? kandidaten.value.filter((r) => !istFrei(r)) : []));
+
+function freiesFenster(r: Raum) {
+    const res = imRaum(r.id, q.tag);
+    const a = Math.max(TAG_START, ...res.filter((x) => x.ende <= q.von).map((x) => x.ende));
+    const b = Math.min(TAG_ENDE, ...res.filter((x) => x.start >= q.bis).map((x) => x.start));
+    return `frei ${zeit(a)}–${zeit(b)}`;
+}
+
+function naechsteFreieZeit(r: Raum) {
+    for (let s = q.von; s + dauer.value <= TAG_ENDE; s += 15)
+        if (!konflikte(r.id, q.tag, s, s + dauer.value).length) return s;
+    return null;
+}
+
+const alternativen = computed(() => {
+    if (frei.value.length || !gueltig.value) return [];
+    const spaeter = belegt.value
+        .map((r) => ({ r, s: naechsteFreieZeit(r) }))
+        .filter((x): x is { r: Raum; s: number } => x.s !== null)
+        .toSorted((a, b) => a.s - b.s)
+        .map(({ r, s }) => ({
+            r,
+            grund: `${r.code} · ${r.kapazitaet} Personen · erfüllt alle Kriterien, frei ab ${zeit(s)} Uhr`,
+            start: s,
+            ende: s + dauer.value,
+        }));
+    const ohne = raeume.value
+        .filter((r) => passtGrund(r) && !hatAusstattung(r) && istFrei(r))
+        .toSorted((a, b) => a.kapazitaet - b.kapazitaet)
+        .slice(0, 2)
+        .map((r) => ({
+            r,
+            grund: `${r.code} · ${r.kapazitaet} Personen · zur gewünschten Zeit frei, aber ohne ${q.ausstattung
+                .filter((e) => !r.ausstattung.includes(e))
+                .map((e) => AUSSTATTUNG[e])
+                .join(', ')}`,
+            start: q.von,
+            ende: q.bis,
+        }));
+    return [...spaeter, ...ohne].slice(0, 5);
+});
+
+const kriterien = (s: Suche, kurz = false) =>
+    [
+        kurz
+            ? `${TAGE[s.tag]?.kurz} ${zeit(s.von)}–${zeit(s.bis)}`
+            : `${TAGE[s.tag]?.lang}, ${TAGE[s.tag]?.datum} · ${zeit(s.von)}–${zeit(s.bis)} Uhr`,
+        kurz ? `ab ${s.personen} Pers.` : `ab ${s.personen} Personen`,
+        s.ausstattung.join(', '),
+        s.gebaeude === 'Alle' ? '' : kurz ? `Geb. ${s.gebaeude}` : `Gebäude ${s.gebaeude}`,
+    ]
+        .filter(Boolean)
+        .join(' · ');
+
+const leerText = computed(() => {
+    if (!gueltig.value) return 'Das Ende des Zeitraums muss nach dem Beginn liegen.';
+    const mit = q.ausstattung.length
+        ? ` mit ${q.ausstattung.map((e) => AUSSTATTUNG[e]).join(' und ')}`
+        : '';
+    const wo = q.gebaeude === 'Alle' ? '' : ` in Gebäude ${q.gebaeude}`;
+    return `Für ${TAGE[q.tag]?.lang} ${kurzzeit(q.von)} bis ${kurzzeit(q.bis)} Uhr ist kein Raum${mit} für ${q.personen} Personen${wo} frei.`;
+});
+
+function setzeVon(v: number) {
+    if (q.bis <= v) q.bis = Math.min(TAG_ENDE, v + dauer.value);
+    q.von = v;
+}
+
+function ausstattungUmschalten(e: string, an: boolean) {
+    q.ausstattung = an ? [...q.ausstattung, e] : q.ausstattung.filter((x) => x !== e);
+}
+
+const reservieren = (r: Raum, start = q.von, ende = q.bis) =>
+    oeffneDialog({
+        raumId: r.id,
+        tag: q.tag,
+        start,
+        ende,
+        personen: Math.min(q.personen, r.kapazitaet),
+    });
+</script>
+
+<template>
+    <section class="flex flex-wrap items-start gap-12">
+        <aside
+            class="flex min-w-60 shrink grow-0 basis-70 flex-col gap-7"
+            aria-label="Suchkriterien"
+        >
+            <h1 class="font-display text-h1 leading-tight font-semibold">Raumsuche</h1>
+            <UiSegmented
+                v-model="q.tag"
+                label="Tag"
+                show-label
+                stretch
+                :options="tagOptionen(HEUTE)"
+            />
+            <fieldset class="flex flex-col gap-2">
+                <legend class="label-caps mb-2">Zeitraum</legend>
+                <div class="flex items-center gap-2">
+                    <UiSelect
+                        :model-value="q.von"
+                        :options="zeitOptionen"
+                        mono
+                        class="flex-1"
+                        label="Von"
+                        hide-label
+                        @update:model-value="setzeVon"
+                    />
+                    <span class="text-muted">bis</span>
+                    <UiSelect
+                        v-model="q.bis"
+                        :options="zeitOptionen"
+                        mono
+                        class="flex-1"
+                        label="Bis"
+                        hide-label
+                        :invalid="!gueltig"
+                    />
+                </div>
+            </fieldset>
+            <UiStepper v-model="q.personen" label="Personen, mindestens" :max="30" />
+            <fieldset class="flex flex-col gap-0.5">
+                <legend class="label-caps mb-1.5">Ausstattung</legend>
+                <UiCheckbox
+                    v-for="e in Object.keys(AUSSTATTUNG)"
+                    :key="e"
+                    :label="e"
+                    :model-value="q.ausstattung.includes(e)"
+                    @update:model-value="ausstattungUmschalten(e, $event)"
+                />
+            </fieldset>
+            <UiSegmented
+                v-model="q.gebaeude"
+                label="Standort"
+                show-label
+                stretch
+                :options="[
+                    { value: 'Alle', label: 'Alle' },
+                    { value: 'A', label: 'Geb. A' },
+                    { value: 'B', label: 'Geb. B' },
+                ]"
+            />
+            <div class="flex flex-col gap-1 border-t border-line pt-4">
+                <h2 class="label-caps mb-1">Zuletzt gesucht</h2>
+                <button
+                    v-for="s in ZULETZT"
+                    :key="kriterien(s, true)"
+                    type="button"
+                    class="min-h-control py-2 text-left text-sm text-primary hover:text-ink"
+                    @click="Object.assign(q, { ...s, ausstattung: [...s.ausstattung] })"
+                >
+                    {{ kriterien(s, true) }}
+                </button>
+            </div>
+        </aside>
+
+        <div class="min-w-0 flex-1 basis-130" aria-live="polite">
+            <UiKicker class="pt-3">
+                {{
+                    gueltig
+                        ? `${frei.length} ${frei.length === 1 ? 'Raum' : 'Räume'} frei`
+                        : 'Zeitraum prüfen'
+                }}
+            </UiKicker>
+            <p class="mt-1 border-b border-ink pb-4 text-xl">{{ kriterien(q) }}</p>
+
+            <ul v-if="frei.length">
+                <li
+                    v-for="r in frei"
+                    :key="r.id"
+                    class="flex flex-wrap items-center gap-x-8 gap-y-4 border-b border-line py-5"
+                >
+                    <div class="min-w-0 flex-1 basis-65">
+                        <NuxtLink
+                            :to="`/raeume/${r.id}`"
+                            class="text-name font-semibold text-ink no-underline hover:text-primary"
+                            >{{ r.name }}</NuxtLink
+                        >
+                        <div class="mt-0.5 font-mono text-label text-muted">
+                            {{ r.code }} · {{ standort(r) }}
+                        </div>
+                    </div>
+                    <div class="flex flex-1 basis-55 flex-col gap-0.5">
+                        <span
+                            ><span class="font-mono">{{ r.kapazitaet }}</span> Personen</span
+                        >
+                        <span class="text-sm text-muted">{{ r.ausstattung.join(', ') }}</span>
+                    </div>
+                    <div class="flex items-center gap-5">
+                        <span class="font-mono text-label text-free">{{ freiesFenster(r) }}</span>
+                        <UiButton @click="reservieren(r)">Reservieren</UiButton>
+                    </div>
+                </li>
+            </ul>
+
+            <template v-else>
+                <div class="max-w-180 pt-12 pb-8">
+                    <p class="text-2xl leading-snug font-medium text-pretty">{{ leerText }}</p>
+                    <p v-if="gueltig" class="mt-3 text-muted">
+                        {{
+                            alternativen.length
+                                ? 'Diese Räume kommen dem am nächsten:'
+                                : 'Versuchen Sie einen anderen Tag, weniger Personen oder weniger Ausstattung.'
+                        }}
+                    </p>
+                </div>
+                <template v-if="alternativen.length">
+                    <h2 class="label-caps border-b border-line pb-2">Alternativen</h2>
+                    <ul>
+                        <li
+                            v-for="a in alternativen"
+                            :key="a.r.id"
+                            class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line py-3.5"
+                        >
+                            <div>
+                                <div class="font-semibold">{{ a.r.name }}</div>
+                                <div class="text-sm text-muted">{{ a.grund }}</div>
+                            </div>
+                            <UiButton variant="outline" @click="reservieren(a.r, a.start, a.ende)">
+                                {{ zeit(a.start) }}–{{ zeit(a.ende) }} reservieren
+                            </UiButton>
+                        </li>
+                    </ul>
+                </template>
+            </template>
+
+            <template v-if="belegt.length && frei.length">
+                <h2 class="label-caps border-b border-line pt-10 pb-2">
+                    Passend, aber im Zeitraum belegt
+                </h2>
+                <ul>
+                    <li
+                        v-for="r in belegt"
+                        :key="r.id"
+                        class="flex flex-wrap items-baseline gap-x-6 gap-y-2 border-b border-line py-3 text-muted"
+                    >
+                        <NuxtLink
+                            :to="`/raeume/${r.id}`"
+                            class="min-w-60 font-medium text-ink no-underline hover:text-primary"
+                            >{{ r.name }}</NuxtLink
+                        >
+                        <template
+                            v-for="c in konflikte(r.id, q.tag, q.von, q.bis).slice(0, 1)"
+                            :key="c.id"
+                        >
+                            <span class="font-mono text-label text-busy">
+                                belegt {{ zeit(c.start) }}–{{ zeit(c.ende) }}
+                            </span>
+                            <span class="text-sm">{{ c.titel }} · {{ c.von }}</span>
+                        </template>
+                    </li>
+                </ul>
+            </template>
+        </div>
+    </section>
+</template>

@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T extends string | number">
 defineProps<{
-    label?: string;
+    label: string;
+    hideLabel?: boolean;
     options: { value: T; label: string }[];
     mono?: boolean;
     invalid?: boolean;
@@ -10,7 +11,7 @@ const model = defineModel<T>({ required: true });
 
 <template>
     <label class="flex flex-col gap-1.5">
-        <span v-if="label" class="label-caps">{{ label }}</span>
+        <span :class="hideLabel ? 'sr-only' : 'label-caps'">{{ label }}</span>
         <select
             v-model="model"
             class="h-control rounded-sm border bg-surface px-2.5 text-ink"

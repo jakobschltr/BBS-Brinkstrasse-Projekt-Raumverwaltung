@@ -142,3 +142,22 @@
         transparent 1px calc(100% / 12)
     );
 }
+
+@utility grid-belegung {
+    grid-template-columns: 240px 150px minmax(0, 1fr);
+}
+@utility grid-woche {
+    grid-template-columns: 56px repeat(5, minmax(0, 1fr));
+}
+@utility grid-felder {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+@utility grid-raeume {
+    grid-template-columns: 90px minmax(200px, 1.4fr) 140px 70px minmax(200px, 1.6fr) 190px 200px;
+}
+@utility grid-reservierungen {
+    grid-template-columns: 90px 120px minmax(200px, 1.2fr) minmax(220px, 1.6fr) 160px 190px;
+}
+@utility grid-angaben {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}

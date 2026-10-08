@@ -1,4 +1,4 @@
-<script setup lang="ts" generic="T extends string | number">
+<script setup lang="ts" generic="T extends string | number | boolean">
 defineProps<{
     label: string;
     options: { value: T; label: string; sub?: string }[];
@@ -14,7 +14,7 @@ const model = defineModel<T>({ required: true });
         <div class="flex">
             <button
                 v-for="o in options"
-                :key="o.value"
+                :key="String(o.value)"
                 type="button"
                 :aria-pressed="model === o.value"
                 class="-ml-px flex min-h-control min-w-16 flex-col items-center justify-center border px-3.5 leading-tight font-medium first:ml-0"

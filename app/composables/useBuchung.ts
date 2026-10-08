@@ -24,7 +24,7 @@ export function useBuchung() {
     const imRaum = (raumId: number, tag: number) =>
         reservierungen.value
             .filter((r) => r.raumId === raumId && r.tag === tag)
-            .sort((a, b) => a.start - b.start);
+            .toSorted((a, b) => a.start - b.start);
 
     const konflikte = (
         raumId: number,

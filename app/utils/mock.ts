@@ -134,7 +134,6 @@ const RAW: [number, number, string, string, string, string][] = [
     [6, 4, '13:00', '14:00', 'Frank Meyer', 'Werkzeugbau Wochenabschluss'],
     [14, 4, '10:00', '12:00', 'Marco Thiele', 'Einweisung Prüfstand PS-7'],
 ];
-const EQ = ['Videokonferenz', 'Projektor', 'Bildschirm', 'Whiteboard', 'Laptops'];
 
 const minuten = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3));
 

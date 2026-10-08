@@ -7,7 +7,10 @@ export function useRolle() {
     );
     const istFacility = computed(() => rolle.value === 'facility_management');
     const name = computed(
-        () => (user.value?.user_metadata?.display_name as string | undefined) ?? ICH,
+        () =>
+            (user.value?.user_metadata?.full_name as string | undefined) ??
+            (user.value?.user_metadata?.name as string | undefined) ??
+            ICH,
     );
     return { rolle, istFacility, name };
 }
