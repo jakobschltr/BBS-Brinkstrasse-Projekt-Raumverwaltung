@@ -100,12 +100,6 @@ const raumOptionen = computed(() =>
         .map((r) => ({ value: r.id, label: `${r.name} · ${r.code} · ${r.kapazitaet} P.` })),
 );
 
-function setzeStart(v: number) {
-    if (!d.value) return;
-    if (d.value.ende <= v) d.value.ende = Math.min(TAG_ENDE, v + dauer.value);
-    d.value.start = v;
-}
-
 async function absenden() {
     if (!d.value || !ok.value || speichert.value) return;
     if (!d.value.titel.trim()) {
@@ -153,20 +147,11 @@ async function absenden() {
                 mono
                 :invalid="personenFalsch || zuViele"
             />
-            <UiSelect
-                :model-value="d.start"
-                label="Von"
-                :options="startOptionen"
-                mono
+            <UiZeitraum
+                v-model:von="d.start"
+                v-model:bis="d.ende"
                 :invalid="!!konflikt.length || zeitFalsch || vergangen"
-                @update:model-value="setzeStart"
-            />
-            <UiSelect
-                v-model="d.ende"
-                label="Bis"
-                :options="endeOptionen"
-                mono
-                :invalid="!!konflikt.length || zeitFalsch || vergangen"
+                class="col-span-2"
             />
             <UiInput
                 v-model="d.titel"

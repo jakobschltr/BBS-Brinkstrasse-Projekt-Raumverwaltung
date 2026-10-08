@@ -125,11 +125,6 @@ const leerText = computed(() => {
     return `Für ${tagLang(q.datum)}, ${kurzzeit(q.von)} bis ${kurzzeit(q.bis)} Uhr ist kein Raum${mit} für ${q.personen} Personen${wo} frei.`;
 });
 
-function setzeVon(v: number) {
-    if (q.bis <= v) q.bis = Math.min(TAG_ENDE, v + dauer.value);
-    q.von = v;
-}
-
 function ausstattungUmschalten(e: string, an: boolean) {
     q.ausstattung = an ? [...q.ausstattung, e] : q.ausstattung.filter((x) => x !== e);
 }
@@ -161,30 +156,11 @@ function reservieren(r: Raum, start = q.von, ende = q.bis) {
                 mono
                 :invalid="datumFalsch || imVorbei"
             />
-            <fieldset class="flex flex-col gap-2">
-                <legend class="label-caps mb-2">Zeitraum</legend>
-                <div class="flex items-center gap-2">
-                    <UiSelect
-                        :model-value="q.von"
-                        :options="startOptionen"
-                        mono
-                        class="flex-1"
-                        label="Von"
-                        hide-label
-                        @update:model-value="setzeVon"
-                    />
-                    <span class="text-muted">bis</span>
-                    <UiSelect
-                        v-model="q.bis"
-                        :options="endeOptionen"
-                        mono
-                        class="flex-1"
-                        label="Bis"
-                        hide-label
-                        :invalid="!gueltig"
-                    />
-                </div>
-            </fieldset>
+            <UiZeitraum
+                v-model:von="q.von"
+                v-model:bis="q.bis"
+                :invalid="!gueltig && !datumFalsch"
+            />
             <UiStepper v-model="q.personen" label="Personen, mindestens" :max="30" />
             <fieldset class="flex flex-col gap-0.5">
                 <legend class="label-caps mb-1.5">Ausstattung</legend>

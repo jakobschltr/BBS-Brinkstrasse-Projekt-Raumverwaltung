@@ -3,6 +3,7 @@ const route = useRoute();
 const router = useRouter();
 const { raeume, raum, oeffneDialog, raeumeAbfrage } = useBuchung();
 const woche = useDatumParam();
+const { tagVorbei } = useZeit();
 
 const r = computed(() => raum(Number(route.params.id)));
 // Unbekannte ID → 404, erst nachdem die Räume geladen sind (auch beim Wechsel zwischen Räumen)
@@ -34,8 +35,13 @@ const angaben = computed(() =>
         : [],
 );
 
+// Gewählte Woche übernehmen, solange der Tag noch buchbar ist
 function reservieren() {
-    if (r.value) oeffneDialog({ raumId: r.value.id });
+    if (r.value)
+        oeffneDialog({
+            raumId: r.value.id,
+            datum: tagVorbei(woche.value) ? undefined : woche.value,
+        });
 }
 
 // Direkt aufgerufen (kein Verlauf in der App): zur Raumsuche statt aus der App heraus

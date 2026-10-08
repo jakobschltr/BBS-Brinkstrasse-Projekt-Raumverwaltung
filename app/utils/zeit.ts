@@ -17,10 +17,6 @@ export const prozent = (m: number) =>
     `${((Math.min(Math.max(m, TAG_START), TAG_ENDE) - TAG_START) / TAG_SPANNE) * 100}%`;
 
 export const STUNDEN = Array.from({ length: 13 }, (_, i) => 7 + i);
-const ZEITEN = Array.from({ length: TAG_SPANNE / 15 + 1 }, (_, i) => TAG_START + i * 15);
-// Beginn frühestens 07:00 und spätestens 18:45, Ende frühestens 07:15
-export const startOptionen = ZEITEN.slice(0, -1).map((m) => ({ value: m, label: zeit(m) }));
-export const endeOptionen = ZEITEN.slice(1).map((m) => ({ value: m, label: zeit(m) }));
 
 /** Kurzform ohne führende Null und ohne ":00", z. B. 14 oder 9:30 */
 export const kurzzeit = (m: number) =>
