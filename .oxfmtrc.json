@@ -1,0 +1,42 @@
+{
+    "$schema": "./node_modules/oxfmt/configuration_schema.json",
+    "ignorePatterns": [
+        "shared/types/database.types.ts",
+        "**/*.generated.ts",
+        ".nuxt/**",
+        ".output/**",
+        ".data/**",
+        ".nitro/**",
+        ".vercel/**",
+        ".cache/**",
+        "dist/**",
+        "coverage/**",
+        "supabase/.temp/**",
+        "pnpm-lock.yaml",
+        "package-lock.json"
+    ],
+    "tabWidth": 4,
+    "useTabs": false,
+    "singleQuote": true,
+    "printWidth": 100,
+    "overrides": [
+        {
+            "files": ["nuxt.config.ts"],
+            "options": {
+                "printWidth": 50
+            }
+        },
+        {
+            "files": ["*.yml", "*.yaml"],
+            "options": {
+                "tabWidth": 2
+            }
+        },
+        {
+            "files": ["*.md"],
+            "options": {
+                "proseWrap": "preserve"
+            }
+        }
+    ]
+}

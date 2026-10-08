@@ -1,0 +1,1 @@
+-- Profiles are created by the auth trigger when a user signs in.

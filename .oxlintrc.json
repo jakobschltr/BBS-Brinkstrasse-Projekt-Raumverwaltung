@@ -1,0 +1,95 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "plugins": ["typescript", "vue", "unicorn", "import", "oxc", "promise"],
+    "env": {
+        "browser": true,
+        "node": true,
+        "es2024": true
+    },
+    "categories": {
+        "correctness": "error",
+        "suspicious": "warn",
+        "perf": "warn"
+    },
+    "ignorePatterns": [
+        ".nuxt/**",
+        ".output/**",
+        ".data/**",
+        ".nitro/**",
+        ".cache/**",
+        "dist/**",
+        "node_modules/**",
+        "coverage/**"
+    ],
+    "rules": {
+        "no-undef": "off",
+        "no-console": [
+            "warn",
+            {
+                "allow": ["warn", "error"]
+            }
+        ],
+        "no-debugger": "error",
+        "eqeqeq": ["error", "smart"],
+        "prefer-const": "error",
+        "no-var": "error",
+
+        "typescript/no-explicit-any": "warn",
+        "typescript/no-non-null-assertion": "warn",
+        "typescript/consistent-type-imports": "error",
+        "typescript/no-unused-vars": [
+            "error",
+            {
+                "argsIgnorePattern": "^_",
+                "varsIgnorePattern": "^_"
+            }
+        ],
+
+        "import/no-cycle": "error",
+        "import/no-duplicates": "error",
+        "import/no-unassigned-import": "off",
+
+        "unicorn/prefer-node-protocol": "error",
+        "unicorn/no-null": "off",
+        "unicorn/filename-case": "off",
+        "unicorn/no-array-for-each": "off",
+
+        "vue/no-multiple-slot-args": "error",
+        "vue/require-typed-ref": "warn"
+    },
+    "overrides": [
+        {
+            "files": [
+                "pages/**/*.vue",
+                "layouts/**/*.vue",
+                "app/pages/**/*.vue",
+                "app/layouts/**/*.vue",
+                "error.vue",
+                "app.vue"
+            ],
+            "rules": {
+                "import/no-default-export": "off"
+            }
+        },
+        {
+            "files": ["server/api/capture/**/*.ts", "scripts/seed.ts"],
+            "rules": {
+                "no-console": "off"
+            }
+        },
+        {
+            "files": ["server/**/*.ts"],
+            "env": {
+                "browser": false,
+                "node": true
+            }
+        },
+        {
+            "files": ["**/*.test.ts", "**/*.spec.ts", "tests/**/*.ts"],
+            "rules": {
+                "typescript/no-explicit-any": "off",
+                "typescript/no-non-null-assertion": "off"
+            }
+        }
+    ]
+}
