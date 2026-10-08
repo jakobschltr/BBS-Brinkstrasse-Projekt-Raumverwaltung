@@ -1,11 +1,11 @@
 <script setup lang="ts">
 useHead({ title: 'Belegung · SensorTec Raumbuchung' });
 const { raeume, reservierungen, belegtJetzt } = useBuchung();
-const { heute, jetzt, tage, tagOptionen } = useZeit();
+const { heute, jetzt, ersterTag, tagVorbei } = useZeit();
 
-const tag = ref(Math.max(heute.value, 0));
+const datum = ref(ersterTag.value);
 const gebaeude = ref<'Alle' | 'A' | 'B'>('Alle');
-const istHeute = computed(() => tag.value === heute.value);
+const istHeute = computed(() => datum.value === heute.value);
 
 const gruppen = computed(() =>
     (['A', 'B'] as const)
@@ -22,8 +22,8 @@ const zusammenfassung = computed(() => {
     const aktiv = raeume.value.filter((r) => r.aktiv);
     if (istHeute.value)
         return `${aktiv.filter((r) => !belegtJetzt(r.id)).length} von ${aktiv.length} Räumen jetzt frei · Stand ${zeit(jetzt.value)} Uhr`;
-    const anzahl = reservierungen.value.filter((x) => x.tag === tag.value).length;
-    return `${anzahl} Reservierungen in ${aktiv.length} Räumen${tag.value < heute.value ? ' · vergangen' : ''}`;
+    const anzahl = reservierungen.value.filter((x) => x.datum === datum.value).length;
+    return `${anzahl} Reservierungen in ${aktiv.length} Räumen${tagVorbei(datum.value) ? ' · vergangen' : ''}`;
 });
 </script>
 
@@ -33,13 +33,12 @@ const zusammenfassung = computed(() => {
             <div>
                 <UiKicker>Belegungsübersicht</UiKicker>
                 <h1 id="titel" class="mt-1 font-display text-h1 leading-tight font-semibold">
-                    {{ tage[tag]?.lang }}, {{ tage[tag]?.datum }}{{ tage[tag]?.jahr
-                    }}{{ istHeute ? ' · heute' : '' }}
+                    {{ tagLang(datum) }}{{ istHeute ? ' · heute' : '' }}
                 </h1>
                 <p class="mt-1 text-muted">{{ zusammenfassung }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-4">
-                <UiSegmented v-model="tag" label="Tag" :options="tagOptionen()" />
+                <UiDatumswahl v-model="datum" />
                 <UiSegmented
                     v-model="gebaeude"
                     label="Gebäude"
@@ -80,7 +79,7 @@ const zusammenfassung = computed(() => {
                             {{ g.raeume.length }} Räume
                         </span>
                     </h2>
-                    <RaumTageszeile v-for="r in g.raeume" :key="r.id" :raum="r" :tag />
+                    <RaumTageszeile v-for="r in g.raeume" :key="r.id" :raum="r" :datum />
                 </template>
             </div>
         </div>

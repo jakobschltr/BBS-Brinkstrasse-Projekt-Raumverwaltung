@@ -1,17 +1,14 @@
 <script setup lang="ts">
 import type { Raum } from '~/types/raum';
 
-const { raum: r, tag } = defineProps<{ raum: Raum; tag: number }>();
+const { raum: r, datum } = defineProps<{ raum: Raum; datum: Datum }>();
 const { imRaum, oeffneAb, bearbeite, istMeine, darfBearbeiten } = useBuchung();
-const { heute, jetzt, klickMinute } = useZeit();
+const { heute, jetzt, tagVorbei, klickMinute } = useZeit();
 
-const res = computed(() => imRaum(r.id, tag));
-const istHeute = computed(() => tag === heute.value);
-// Tag komplett vorbei: früherer Tag oder heute nach Buchungsschluss
-const tagVorbei = computed(
-    () => tag < heute.value || (istHeute.value && jetzt.value >= TAG_ENDE - 15),
-);
-const buchbar = computed(() => r.aktiv && !tagVorbei.value);
+const res = computed(() => imRaum(r.id, datum));
+const istHeute = computed(() => datum === heute.value);
+const vorbeiGanz = computed(() => tagVorbei(datum));
+const buchbar = computed(() => r.aktiv && !vorbeiGanz.value);
 
 const status = computed(() => {
     if (!r.aktiv) return { text: 'gesperrt', farbe: 'text-muted' };
@@ -27,14 +24,14 @@ const status = computed(() => {
     const belegt = res.value.reduce((a, x) => a + x.ende - x.start, 0);
     return {
         text: `${stunden(TAG_SPANNE - belegt)} frei`,
-        farbe: tagVorbei.value ? 'text-muted' : 'text-free',
+        farbe: vorbeiGanz.value ? 'text-muted' : 'text-free',
     };
 });
 
 function klick(e: MouseEvent) {
     if (!buchbar.value) return;
     const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    oeffneAb(r.id, tag, klickMinute((e.clientX - b.left) / b.width, tag));
+    oeffneAb(r.id, datum, klickMinute((e.clientX - b.left) / b.width, datum));
 }
 </script>
 
@@ -63,7 +60,7 @@ function klick(e: MouseEvent) {
             <div class="raster-x pointer-events-none absolute inset-0" />
             <div
                 class="pointer-events-none absolute inset-y-0 left-0 bg-past"
-                :style="{ width: tagVorbei ? '100%' : istHeute ? prozent(jetzt) : '0%' }"
+                :style="{ width: vorbeiGanz ? '100%' : istHeute ? prozent(jetzt) : '0%' }"
             />
             <button
                 v-for="x in res"

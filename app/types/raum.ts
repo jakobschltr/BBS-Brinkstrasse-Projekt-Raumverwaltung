@@ -15,11 +15,14 @@ export interface Raum {
 export interface Reservierung {
     id: number;
     raumId: number;
-    /** Wochentag der angezeigten Woche (0 = Montag), siehe useZeit */
-    tag: number;
+    /** YYYY-MM-DD */
+    datum: string;
     /** Minuten seit 00:00 */
     start: number;
     ende: number;
-    von: string;
+    personen: number;
     titel: string;
+    /** Anzeigename der buchenden Person */
+    von: string;
+    userId: string;
 }

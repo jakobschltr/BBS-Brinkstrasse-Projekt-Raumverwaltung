@@ -4,27 +4,25 @@ useHead({ title: 'Anmelden · SensorTec Raumbuchung' });
 
 const supabase = useSupabaseClient();
 const user = useSupabaseUser();
-const { raeume, belegtJetzt } = useBuchung();
-const { heute, jetzt, tage } = useZeit();
-const standText = computed(() => {
-    const t = tage.value[heute.value];
-    return `${t ? `${t.lang}, ${t.datum}${t.jahr}` : 'Wochenende'} · ${zeit(jetzt.value)}`;
-});
+const { heute, jetzt } = useZeit();
+const standText = computed(() => `${tagLang(heute.value)} · ${zeit(jetzt.value)}`);
 
 const fehler = ref('');
 const laedt = ref<'github' | 'google' | null>(null);
 
 watch(user, (u) => u && navigateTo(zielNachLogin(), { replace: true }), { immediate: true });
 
+// Anzahl freier Räume je Gebäude; per RPC, weil ohne Anmeldung keine Raumdaten lesbar sind
+const { data: freie } = await useAsyncData('freie-raeume', async () => {
+    const { data } = await supabase.rpc('freie_raeume_jetzt');
+    return data ?? [];
+});
 const stand = computed(() =>
-    (['A', 'B'] as const).map((b) => {
-        const aktiv = raeume.value.filter((r) => r.gebaeude === b && r.aktiv);
-        return {
-            label: `Gebäude ${b}`,
-            frei: String(aktiv.filter((r) => !belegtJetzt(r.id)).length).padStart(2, '0'),
-            gesamt: String(aktiv.length).padStart(2, '0'),
-        };
-    }),
+    (freie.value ?? []).map((z) => ({
+        label: `Gebäude ${z.gebaeude}`,
+        frei: String(z.frei).padStart(2, '0'),
+        gesamt: String(z.gesamt).padStart(2, '0'),
+    })),
 );
 
 async function mitAnbieter(provider: 'github' | 'google') {

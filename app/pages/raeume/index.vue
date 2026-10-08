@@ -3,10 +3,10 @@ import type { Raum } from '~/types/raum';
 
 useHead({ title: 'Raumsuche · SensorTec Raumbuchung' });
 const { raeume, konflikte, imRaum, oeffneDialog } = useBuchung();
-const { tage, ersterTag, vorbei, fruehestens, tagOptionen } = useZeit();
+const { heute, ersterTag, vorbei, fruehestens } = useZeit();
 
 interface Suche {
-    tag: number;
+    datum: Datum;
     von: number;
     bis: number;
     personen: number;
@@ -16,7 +16,7 @@ interface Suche {
 // Standard: nächste volle halbe Stunde am ersten buchbaren Tag, eine Stunde lang
 const startVorschlag = Math.min(Math.ceil(fruehestens(ersterTag.value) / 30) * 30, TAG_ENDE - 60);
 const q = reactive<Suche>({
-    tag: ersterTag.value,
+    datum: ersterTag.value,
     von: startVorschlag,
     bis: startVorschlag + 60,
     personen: 6,
@@ -24,19 +24,26 @@ const q = reactive<Suche>({
     gebaeude: 'Alle',
 });
 // Platzhalter, später aus dem Suchverlauf des Nutzers
-const ZULETZT: Suche[] = [
-    { personen: 12, ausstattung: ['Videokonferenz'], gebaeude: 'Alle', tag: 1, von: 840, bis: 960 },
-    { personen: 4, ausstattung: ['Bildschirm'], gebaeude: 'A', tag: 2, von: 600, bis: 660 },
-];
-const zuletzt = computed(() => ZULETZT.filter((s) => !vorbei(s.tag, s.von)));
+// Zuletzt gesucht: pro Browser gespeichert, wenn aus der Suche heraus reserviert wird
+const verlauf = useLocalStorage<Suche[]>('raumsuche-verlauf', []);
+const zuletzt = computed(() => verlauf.value.filter((s) => !vorbei(s.datum, s.von)).slice(0, 3));
+function merken() {
+    const eintrag = { ...q, ausstattung: [...q.ausstattung] };
+    const schluessel = JSON.stringify(eintrag);
+    verlauf.value = [
+        eintrag,
+        ...verlauf.value.filter((s) => JSON.stringify(s) !== schluessel),
+    ].slice(0, 5);
+}
 
 const dauer = computed(() => Math.max(15, q.bis - q.von));
-const imVorbei = computed(() => vorbei(q.tag, q.von));
-const gueltig = computed(() => q.bis > q.von && !imVorbei.value);
+const datumFalsch = computed(() => !/^\d{4}-\d{2}-\d{2}$/.test(q.datum) || istWochenende(q.datum));
+const imVorbei = computed(() => !datumFalsch.value && vorbei(q.datum, q.von));
+const gueltig = computed(() => q.bis > q.von && !datumFalsch.value && !imVorbei.value);
 const passtGrund = (r: Raum) =>
     r.aktiv && r.kapazitaet >= q.personen && (q.gebaeude === 'Alle' || r.gebaeude === q.gebaeude);
 const hatAusstattung = (r: Raum) => q.ausstattung.every((e) => r.ausstattung.includes(e));
-const istFrei = (r: Raum) => !konflikte(r.id, q.tag, q.von, q.bis).length;
+const istFrei = (r: Raum) => !konflikte(r.id, q.datum, q.von, q.bis).length;
 
 const kandidaten = computed(() => raeume.value.filter((r) => passtGrund(r) && hatAusstattung(r)));
 const frei = computed(() =>
@@ -47,7 +54,7 @@ const frei = computed(() =>
 const belegt = computed(() => (gueltig.value ? kandidaten.value.filter((r) => !istFrei(r)) : []));
 
 function freiesFenster(r: Raum) {
-    const res = imRaum(r.id, q.tag);
+    const res = imRaum(r.id, q.datum);
     const a = Math.max(TAG_START, ...res.filter((x) => x.ende <= q.von).map((x) => x.ende));
     const b = Math.min(TAG_ENDE, ...res.filter((x) => x.start >= q.bis).map((x) => x.start));
     return `frei ${zeit(a)}–${zeit(b)}`;
@@ -55,7 +62,7 @@ function freiesFenster(r: Raum) {
 
 function naechsteFreieZeit(r: Raum) {
     for (let s = q.von; s + dauer.value <= TAG_ENDE; s += 15)
-        if (!konflikte(r.id, q.tag, s, s + dauer.value).length) return s;
+        if (!konflikte(r.id, q.datum, s, s + dauer.value).length) return s;
     return null;
 }
 
@@ -90,8 +97,8 @@ const alternativen = computed(() => {
 const kriterien = (s: Suche, kurz = false) =>
     [
         kurz
-            ? `${tage.value[s.tag]?.kurz} ${zeit(s.von)}–${zeit(s.bis)}`
-            : `${tage.value[s.tag]?.lang}, ${tage.value[s.tag]?.datum} · ${zeit(s.von)}–${zeit(s.bis)} Uhr`,
+            ? `${tagInfo(s.datum).kurz} ${tagInfo(s.datum).datum} ${zeit(s.von)}–${zeit(s.bis)}`
+            : `${tagLang(s.datum)} · ${zeit(s.von)}–${zeit(s.bis)} Uhr`,
         kurz ? `ab ${s.personen} Pers.` : `ab ${s.personen} Personen`,
         s.ausstattung.join(', '),
         s.gebaeude === 'Alle' ? '' : kurz ? `Geb. ${s.gebaeude}` : `Gebäude ${s.gebaeude}`,
@@ -100,13 +107,14 @@ const kriterien = (s: Suche, kurz = false) =>
         .join(' · ');
 
 const leerText = computed(() => {
+    if (datumFalsch.value) return 'Bitte einen Werktag (Mo–Fr) wählen.';
     if (q.bis <= q.von) return 'Das Ende des Zeitraums muss nach dem Beginn liegen.';
     if (imVorbei.value) return `Der Beginn ${zeit(q.von)} Uhr liegt in der Vergangenheit.`;
     const mit = q.ausstattung.length
         ? ` mit ${q.ausstattung.map((e) => AUSSTATTUNG[e]).join(' und ')}`
         : '';
     const wo = q.gebaeude === 'Alle' ? '' : ` in Gebäude ${q.gebaeude}`;
-    return `Für ${tage.value[q.tag]?.lang} ${kurzzeit(q.von)} bis ${kurzzeit(q.bis)} Uhr ist kein Raum${mit} für ${q.personen} Personen${wo} frei.`;
+    return `Für ${tagLang(q.datum)}, ${kurzzeit(q.von)} bis ${kurzzeit(q.bis)} Uhr ist kein Raum${mit} für ${q.personen} Personen${wo} frei.`;
 });
 
 function setzeVon(v: number) {
@@ -118,14 +126,16 @@ function ausstattungUmschalten(e: string, an: boolean) {
     q.ausstattung = an ? [...q.ausstattung, e] : q.ausstattung.filter((x) => x !== e);
 }
 
-const reservieren = (r: Raum, start = q.von, ende = q.bis) =>
+function reservieren(r: Raum, start = q.von, ende = q.bis) {
+    merken();
     oeffneDialog({
         raumId: r.id,
-        tag: q.tag,
+        datum: q.datum,
         start,
         ende,
         personen: Math.min(q.personen, r.kapazitaet),
     });
+}
 </script>
 
 <template>
@@ -135,12 +145,13 @@ const reservieren = (r: Raum, start = q.von, ende = q.bis) =>
             aria-label="Suchkriterien"
         >
             <h1 class="font-display text-h1 leading-tight font-semibold">Raumsuche</h1>
-            <UiSegmented
-                v-model="q.tag"
-                label="Tag"
-                show-label
-                stretch
-                :options="tagOptionen(ersterTag)"
+            <UiInput
+                v-model="q.datum"
+                label="Datum"
+                type="date"
+                :min="heute"
+                mono
+                :invalid="datumFalsch || imVorbei"
             />
             <fieldset class="flex flex-col gap-2">
                 <legend class="label-caps mb-2">Zeitraum</legend>
@@ -188,18 +199,21 @@ const reservieren = (r: Raum, start = q.von, ende = q.bis) =>
                     { value: 'B', label: 'Geb. B' },
                 ]"
             />
-            <div v-if="zuletzt.length" class="flex flex-col gap-1 border-t border-line pt-4">
-                <h2 class="label-caps mb-1">Zuletzt gesucht</h2>
-                <button
-                    v-for="s in zuletzt"
-                    :key="kriterien(s, true)"
-                    type="button"
-                    class="min-h-control py-2 text-left text-sm text-primary hover:text-ink"
-                    @click="Object.assign(q, { ...s, ausstattung: [...s.ausstattung] })"
-                >
-                    {{ kriterien(s, true) }}
-                </button>
-            </div>
+            <!-- Verlauf liegt im localStorage, deshalb erst im Browser rendern -->
+            <ClientOnly>
+                <div v-if="zuletzt.length" class="flex flex-col gap-1 border-t border-line pt-4">
+                    <h2 class="label-caps mb-1">Zuletzt gesucht</h2>
+                    <button
+                        v-for="s in zuletzt"
+                        :key="kriterien(s, true)"
+                        type="button"
+                        class="min-h-control py-2 text-left text-sm text-primary hover:text-ink"
+                        @click="Object.assign(q, { ...s, ausstattung: [...s.ausstattung] })"
+                    >
+                        {{ kriterien(s, true) }}
+                    </button>
+                </div>
+            </ClientOnly>
         </aside>
 
         <div class="min-w-0 flex-1 basis-130" aria-live="polite">
@@ -288,7 +302,7 @@ const reservieren = (r: Raum, start = q.von, ende = q.bis) =>
                             >{{ r.name }}</NuxtLink
                         >
                         <template
-                            v-for="c in konflikte(r.id, q.tag, q.von, q.bis).slice(0, 1)"
+                            v-for="c in konflikte(r.id, q.datum, q.von, q.bis).slice(0, 1)"
                             :key="c.id"
                         >
                             <span class="font-mono text-label text-busy">

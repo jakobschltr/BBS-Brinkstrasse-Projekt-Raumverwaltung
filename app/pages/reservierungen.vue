@@ -1,37 +1,29 @@
 <script setup lang="ts">
 useHead({ title: 'Meine Reservierungen · SensorTec Raumbuchung' });
-const { reservierungen } = useBuchung();
+const { reservierungen, istMeine } = useBuchung();
 const { name } = useRolle();
-const { heute, jetzt, tage, kw } = useZeit();
+const { heute, vorbei } = useZeit();
 
 const meine = computed(() =>
     reservierungen.value
-        .filter((r) => r.von === name.value)
-        .toSorted((a, b) => a.tag - b.tag || a.start - b.start),
+        .filter(istMeine)
+        .toSorted((a, b) => a.datum.localeCompare(b.datum) || a.start - b.start),
 );
-const anstehend = computed(() =>
-    meine.value.filter(
-        (r) => r.tag > heute.value || (r.tag === heute.value && r.ende > jetzt.value),
-    ),
-);
-const vergangen = computed(() =>
-    meine.value.filter((r) => !anstehend.value.includes(r)).toReversed(),
-);
+// Laufende Termine zählen noch als anstehend (stornierbar)
+const anstehend = computed(() => meine.value.filter((r) => !vorbei(r.datum, r.ende)));
+const vergangen = computed(() => meine.value.filter((r) => vorbei(r.datum, r.ende)).toReversed());
 
-const gruppen = computed(() => {
-    const h = heute.value;
-    return [...new Set(anstehend.value.map((r) => r.tag))].map((t) => ({
-        // Am Wochenende ist heute = -1: dann gibt es kein "Heute"/"Morgen" in der angezeigten Woche
-        label:
-            h >= 0 && t === h
-                ? 'Heute'
-                : h >= 0 && t === h + 1
-                  ? 'Morgen'
-                  : (tage.value[t]?.lang ?? ''),
-        datum: `${tage.value[t]?.kurz} ${tage.value[t]?.datum}${tage.value[t]?.jahr}`,
-        eintraege: anstehend.value.filter((r) => r.tag === t),
-    }));
-});
+const gruppen = computed(() =>
+    [...new Set(anstehend.value.map((r) => r.datum))].map((d) => {
+        const t = tagInfo(d);
+        return {
+            datum: d,
+            label: d === heute.value ? 'Heute' : d === plusTage(heute.value, 1) ? 'Morgen' : t.lang,
+            anzeige: `${t.kurz} ${t.datum}${t.jahr}`,
+            eintraege: anstehend.value.filter((r) => r.datum === d),
+        };
+    }),
+);
 </script>
 
 <template>
@@ -41,7 +33,7 @@ const gruppen = computed(() => {
         <p class="mt-1 text-muted">
             {{
                 anstehend.length
-                    ? `${anstehend.length} anstehende Reservierungen in KW ${kw}`
+                    ? `${anstehend.length} anstehende ${anstehend.length === 1 ? 'Reservierung' : 'Reservierungen'}`
                     : 'Keine anstehenden Reservierungen'
             }}
         </p>
@@ -51,12 +43,12 @@ const gruppen = computed(() => {
             <UiButton to="/raeume" class="mt-4">Freien Raum suchen</UiButton>
         </div>
 
-        <section v-for="g in gruppen" :key="g.label" :aria-label="g.label">
+        <section v-for="g in gruppen" :key="g.datum" :aria-label="g.label">
             <h2 class="mt-8 flex items-baseline gap-2.5 border-b border-ink pb-2">
                 <span class="font-display text-xl font-semibold tracking-caps uppercase">{{
                     g.label
                 }}</span>
-                <span class="font-mono text-label text-muted">{{ g.datum }}</span>
+                <span class="font-mono text-label text-muted">{{ g.anzeige }}</span>
             </h2>
             <ul>
                 <ReservierungEintrag v-for="r in g.eintraege" :key="r.id" :res="r" />
@@ -68,7 +60,7 @@ const gruppen = computed(() => {
                 <span class="font-display text-xl font-semibold tracking-caps uppercase"
                     >Vergangen</span
                 >
-                <span class="font-mono text-label">diese Woche</span>
+                <span class="font-mono text-label">letzte 8 Wochen</span>
             </h2>
             <ul>
                 <ReservierungEintrag v-for="r in vergangen" :key="r.id" :res="r" vergangen />

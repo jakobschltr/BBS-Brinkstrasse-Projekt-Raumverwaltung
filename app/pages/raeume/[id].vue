@@ -5,7 +5,8 @@ definePageMeta({ validate: (route) => !!useBuchung().raum(Number(route.params.id
 const route = useRoute();
 const router = useRouter();
 const { raeume, raum, oeffneDialog } = useBuchung();
-const { tage, kw } = useZeit();
+const { ersterTag } = useZeit();
+const woche = ref(ersterTag.value);
 
 const r = computed(() => raum(Number(route.params.id)));
 useHead({ title: () => `${r.value?.name ?? 'Raum'} · SensorTec Raumbuchung` });
@@ -84,12 +85,14 @@ function zurueck() {
             <h2 class="font-display text-2xl font-semibold">
                 Wochenbelegung
                 <span class="font-mono text-sm font-normal text-muted"
-                    >KW {{ kw }} · {{ tage[0]?.datum }}–{{ tage[4]?.datum
-                    }}{{ tage[4]?.jahr }}</span
+                    >KW {{ kalenderwoche(woche) }} · {{ tagInfo(montagVon(woche)).datum }}–{{
+                        tagInfo(plusTage(montagVon(woche), 4)).datum
+                    }}{{ tagInfo(plusTage(montagVon(woche), 4)).jahr }}</span
                 >
             </h2>
-            <span class="text-label text-muted">Freie Zeit anklicken, um zu reservieren</span>
+            <UiDatumswahl v-model="woche" :tage="false" />
         </div>
-        <RaumWochenraster :raum="r" />
+        <RaumWochenraster :raum="r" :montag="montagVon(woche)" />
+        <p class="mt-3 text-label text-muted">Freie Zeit anklicken, um zu reservieren.</p>
     </section>
 </template>

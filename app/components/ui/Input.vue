@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ label: string; mono?: boolean; invalid?: boolean }>();
+defineProps<{ label: string; hideLabel?: boolean; mono?: boolean; invalid?: boolean }>();
 defineOptions({ inheritAttrs: false });
 const model = defineModel<string | number>();
 // class/style gehören an den Container, alle übrigen Attribute ans <input>
@@ -12,7 +12,7 @@ const inputAttrs = computed(() => {
 
 <template>
     <label class="flex flex-col gap-1.5" :class="$attrs.class" :style="$attrs.style">
-        <span class="label-caps">{{ label }}</span>
+        <span :class="hideLabel ? 'sr-only' : 'label-caps'">{{ label }}</span>
         <input
             v-model="model"
             v-bind="inputAttrs"

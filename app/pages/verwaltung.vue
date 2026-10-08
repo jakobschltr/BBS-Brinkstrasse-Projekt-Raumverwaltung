@@ -3,11 +3,12 @@ import type { Raum } from '~/types/raum';
 
 definePageMeta({ middleware: 'facility' });
 useHead({ title: 'Verwaltung · SensorTec Raumbuchung' });
-const { raeume, reservierungen, raum, bearbeite, storniere, meldung } = useBuchung();
-const { tage, vorbei } = useZeit();
+const { raeume, reservierungen, raum, bearbeite, storniere, meldung, raumSpeichern } = useBuchung();
+const { vorbei } = useZeit();
 
 const tab = ref<'raeume' | 'res'>('raeume');
 const entwurf = ref<Raum | null>(null);
+const speichert = ref(false);
 const sortiert = computed(() => raeume.value.toSorted((a, b) => a.code.localeCompare(b.code)));
 
 function neuerRaum() {
@@ -25,59 +26,66 @@ function neuerRaum() {
     };
 }
 
-function raumSpeichern() {
+async function entwurfSpeichern() {
     const e = entwurf.value;
-    if (!e) return;
+    if (!e || speichert.value) return;
     const raumDaten = { ...e, name: e.name.trim(), code: e.code.trim(), hinweis: e.hinweis.trim() };
-    if (!raumDaten.name || !raumDaten.code) {
-        meldung('Name und Raumnummer sind Pflichtfelder.');
-        return;
-    }
-    if (!Number.isInteger(raumDaten.kapazitaet) || raumDaten.kapazitaet < 1) {
-        meldung('Die Kapazität muss eine ganze Zahl ab 1 sein.');
-        return;
-    }
+    if (!raumDaten.name || !raumDaten.code)
+        return meldung('Name und Raumnummer sind Pflichtfelder.');
+    if (!Number.isInteger(raumDaten.kapazitaet) || raumDaten.kapazitaet < 1)
+        return meldung('Die Kapazität muss eine ganze Zahl ab 1 sein.');
     const doppelt = raeume.value.some(
         (r) => r.id !== e.id && r.code.toLowerCase() === raumDaten.code.toLowerCase(),
     );
-    if (doppelt) {
-        meldung(`Die Raumnummer ${raumDaten.code} ist bereits vergeben.`);
-        return;
-    }
-    if (e.id) raeume.value = raeume.value.map((r) => (r.id === e.id ? raumDaten : r));
-    else raeume.value.push({ ...raumDaten, id: Math.max(0, ...raeume.value.map((r) => r.id)) + 1 });
+    if (doppelt) return meldung(`Die Raumnummer ${raumDaten.code} ist bereits vergeben.`);
+    speichert.value = true;
+    const fehler = await raumSpeichern(raumDaten);
+    speichert.value = false;
+    if (fehler) return meldung(fehler);
     meldung(`Gespeichert: ${raumDaten.name}`);
     entwurf.value = null;
 }
 
-function sperreUmschalten(r: Raum) {
-    r.hinweis = r.aktiv ? r.hinweis || 'Durch Facility Management gesperrt' : '';
-    r.aktiv = !r.aktiv;
+async function sperreUmschalten(r: Raum) {
+    const fehler = await raumSpeichern({
+        ...r,
+        aktiv: !r.aktiv,
+        hinweis: r.aktiv ? r.hinweis || 'Durch Facility Management gesperrt' : '',
+    });
+    meldung(fehler ?? `${r.name} ${r.aktiv ? 'gesperrt' : 'freigegeben'}.`);
 }
 
-// Reservierungen
-const tag = ref(-1);
+// Reservierungen: standardmäßig anstehende, optional ein bestimmter Tag
+const zeitraum = ref<'anstehend' | 'alle'>('anstehend');
+const datum = ref('');
 const suche = ref('');
 const gefiltert = computed(() => {
     const t = suche.value.trim().toLowerCase();
     return reservierungen.value
-        .filter((r) => tag.value < 0 || r.tag === tag.value)
+        .filter((r) =>
+            datum.value
+                ? r.datum === datum.value
+                : zeitraum.value === 'alle' || !vorbei(r.datum, r.ende),
+        )
         .filter((r) => {
             const rm = raum(r.raumId);
             return !t || `${rm?.name} ${rm?.code} ${r.von} ${r.titel}`.toLowerCase().includes(t);
         })
         .toSorted(
             (a, b) =>
-                a.tag - b.tag ||
+                a.datum.localeCompare(b.datum) ||
                 a.start - b.start ||
                 (raum(a.raumId)?.code ?? '').localeCompare(raum(b.raumId)?.code ?? ''),
         );
 });
-const leerText = computed(() =>
-    suche.value
-        ? `Keine Reservierung passt zu „${suche.value}“${tag.value >= 0 ? ` am ${tage.value[tag.value]?.lang}` : ''}.`
-        : `Für ${tag.value >= 0 ? tage.value[tag.value]?.lang : 'diese Woche'} gibt es keine Reservierungen.`,
-);
+const leerText = computed(() => {
+    const wann = datum.value ? ` am ${tagLang(datum.value)}` : '';
+    if (suche.value) return `Keine Reservierung passt zu „${suche.value}“${wann}.`;
+    if (datum.value) return `Am ${tagLang(datum.value)} gibt es keine Reservierungen.`;
+    return zeitraum.value === 'anstehend'
+        ? 'Es gibt keine anstehenden Reservierungen.'
+        : 'Es gibt keine Reservierungen.';
+});
 </script>
 
 <template>
@@ -114,7 +122,7 @@ const leerText = computed(() =>
             <RaumFormular
                 v-if="entwurf"
                 v-model="entwurf"
-                @speichern="raumSpeichern"
+                @speichern="entwurfSpeichern"
                 @abbrechen="entwurf = null"
             />
             <div class="mt-4 overflow-x-auto">
@@ -174,13 +182,15 @@ const leerText = computed(() =>
         <div v-else role="tabpanel">
             <div class="mt-6 flex flex-wrap items-center gap-4">
                 <UiSegmented
-                    v-model="tag"
-                    label="Tag"
+                    v-model="zeitraum"
+                    label="Zeitraum"
                     :options="[
-                        { value: -1, label: 'Alle' },
-                        ...tage.map((d, i) => ({ value: i, label: `${d.kurz} ${d.datum}` })),
+                        { value: 'anstehend', label: 'Anstehend' },
+                        { value: 'alle', label: 'Alle' },
                     ]"
+                    :class="{ 'opacity-50': datum }"
                 />
+                <UiInput v-model="datum" label="Tag filtern" hide-label type="date" mono />
                 <label class="shrink grow-0 basis-80">
                     <span class="sr-only">Reservierungen durchsuchen</span>
                     <input
@@ -211,10 +221,10 @@ const leerText = computed(() =>
                             v-for="r in gefiltert"
                             :key="r.id"
                             class="grid-reservierungen grid min-h-13 items-center gap-4 border-b border-line"
-                            :class="vorbei(r.tag, r.ende) ? 'text-muted' : 'text-ink'"
+                            :class="vorbei(r.datum, r.ende) ? 'text-muted' : 'text-ink'"
                         >
                             <td class="font-mono text-label">
-                                {{ tage[r.tag]?.kurz }} {{ tage[r.tag]?.datum }}
+                                {{ tagInfo(r.datum).kurz }} {{ tagInfo(r.datum).datum }}
                             </td>
                             <td class="font-mono text-label">
                                 {{ zeit(r.start) }}–{{ zeit(r.ende) }}
@@ -228,7 +238,7 @@ const leerText = computed(() =>
                             <td>{{ r.titel }}</td>
                             <td class="text-sm">{{ r.von }}</td>
                             <td class="flex justify-end gap-1">
-                                <template v-if="!vorbei(r.tag, r.ende)">
+                                <template v-if="!vorbei(r.datum, r.ende)">
                                     <UiButton variant="link" @click="bearbeite(r)"
                                         >Bearbeiten</UiButton
                                     >

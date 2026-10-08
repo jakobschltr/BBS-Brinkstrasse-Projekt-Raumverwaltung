@@ -1,33 +1,27 @@
 import { expect, test } from 'bun:test';
-import { kalenderwoche, wochentage, zeitstand } from '../app/utils/zeit';
+import { kalenderwoche, plusTage, tagInfo, werktag, wochentag, zeitstand } from '../app/utils/zeit';
 
-test('Wochentag und Uhrzeit in deutscher Zeit, unabhängig von der Server-Zeitzone', () => {
+test('Datum und Uhrzeit in deutscher Zeit, unabhängig von der Server-Zeitzone', () => {
     // Do 08.10.2026 10:20 MESZ
-    expect(zeitstand(new Date('2026-10-08T08:20:00Z'))).toEqual({
-        montag: '2026-10-05',
-        heute: 3,
-        jetzt: 620,
-    });
+    expect(zeitstand(new Date('2026-10-08T08:20:00Z'))).toEqual({ heute: '2026-10-08', jetzt: 620 });
     // 23:30 UTC ist in Berlin schon Freitag 01:30
-    expect(zeitstand(new Date('2026-10-08T23:30:00Z'))).toMatchObject({ heute: 4, jetzt: 90 });
+    expect(zeitstand(new Date('2026-10-08T23:30:00Z'))).toEqual({ heute: '2026-10-09', jetzt: 90 });
+    // Winterzeit: 08:20 UTC = 09:20 MEZ
+    expect(zeitstand(new Date('2026-12-01T08:20:00Z')).jetzt).toBe(560);
 });
 
-test('am Wochenende wird die nächste Woche angezeigt', () => {
-    expect(zeitstand(new Date('2026-10-10T12:00:00Z'))).toMatchObject({
-        montag: '2026-10-12',
-        heute: -1,
-    });
+test('Wochentage, Wochenende und Monats-/Jahreswechsel', () => {
+    expect(wochentag('2026-10-08')).toBe(3);
+    expect(werktag('2026-10-10')).toBe('2026-10-12'); // Sa → Mo
+    expect(werktag('2026-10-11')).toBe('2026-10-12'); // So → Mo
+    expect(werktag('2026-10-09')).toBe('2026-10-09');
+    expect(plusTage('2026-12-31', 1)).toBe('2027-01-01');
+    expect(tagInfo('2026-10-08')).toEqual({ kurz: 'Do', lang: 'Donnerstag', datum: '08.10.', jahr: 2026 });
 });
 
-test('Wochentage und Kalenderwoche, auch über den Jahreswechsel', () => {
-    expect(wochentage('2026-12-28').map((t) => t.datum)).toEqual([
-        '28.12.',
-        '29.12.',
-        '30.12.',
-        '31.12.',
-        '01.01.',
-    ]);
-    expect(kalenderwoche('2026-10-05')).toBe(41);
-    expect(kalenderwoche('2026-12-28')).toBe(53);
+test('Kalenderwoche, auch über den Jahreswechsel', () => {
+    expect(kalenderwoche('2026-10-08')).toBe(41);
+    expect(kalenderwoche('2026-12-31')).toBe(53);
     expect(kalenderwoche('2027-01-04')).toBe(1);
+    expect(kalenderwoche('2027-01-01')).toBe(53); // Fr 01.01.2027 gehört noch zu KW 53/2026
 });

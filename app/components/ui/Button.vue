@@ -5,8 +5,12 @@ const { variant = 'primary', type = 'button' } = defineProps<{
     to?: string;
 }>();
 
+// Im Template ist resolveComponent nicht verfügbar, deshalb hier auflösen
+const NuxtLink = resolveComponent('NuxtLink');
+
 const klassen = {
-    primary: 'bg-primary text-surface font-semibold px-5 hover:bg-primary-hover',
+    primary:
+        'bg-primary text-surface font-semibold px-5 hover:bg-primary-hover disabled:bg-primary-soft disabled:opacity-100',
     outline:
         'border border-primary bg-surface text-primary font-semibold px-4 hover:bg-primary hover:text-surface',
     secondary: 'border border-line bg-surface text-ink font-medium px-4 hover:border-ink',
@@ -19,10 +23,10 @@ const klassen = {
 
 <template>
     <component
-        :is="to ? resolveComponent('NuxtLink') : 'button'"
+        :is="to ? NuxtLink : 'button'"
         :to
         :type="to ? undefined : type"
-        class="inline-flex min-h-control items-center justify-center gap-2 rounded-sm whitespace-nowrap no-underline disabled:cursor-not-allowed disabled:bg-primary-soft"
+        class="inline-flex min-h-control items-center justify-center gap-2 rounded-sm whitespace-nowrap no-underline disabled:cursor-not-allowed disabled:opacity-60"
         :class="klassen[variant]"
     >
         <slot />

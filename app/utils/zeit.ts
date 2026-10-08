@@ -30,26 +30,57 @@ export const stunden = (m: number) =>
 export const standort = (r: { gebaeude: string; etage: string }) =>
     `Gebäude ${r.gebaeude}, ${r.etage}`;
 
+/** Kalenderdatum als YYYY-MM-DD (lexikografisch sortier- und vergleichbar) */
+export type Datum = string;
+
 const WOCHENTAGE = [
     { kurz: 'Mo', lang: 'Montag' },
     { kurz: 'Di', lang: 'Dienstag' },
     { kurz: 'Mi', lang: 'Mittwoch' },
     { kurz: 'Do', lang: 'Donnerstag' },
     { kurz: 'Fr', lang: 'Freitag' },
+    { kurz: 'Sa', lang: 'Samstag' },
+    { kurz: 'So', lang: 'Sonntag' },
 ];
 
-export interface Zeitstand {
-    /** Montag der angezeigten Woche, YYYY-MM-DD */
-    montag: string;
-    /** Index des heutigen Tags (0 = Mo); -1 am Wochenende, dann wird die nächste Woche gezeigt */
-    heute: number;
-    /** Minuten seit 00:00 */
-    jetzt: number;
+const alsDate = (d: Datum) => new Date(`${d}T00:00:00Z`);
+
+export function plusTage(d: Datum, n: number): Datum {
+    const x = alsDate(d);
+    x.setUTCDate(x.getUTCDate() + n);
+    return x.toISOString().slice(0, 10);
 }
 
-/** Aktueller Stand in deutscher Zeit, unabhängig von der Zeitzone des Servers */
-export function zeitstand(datum: Date): Zeitstand {
-    const teile: Record<string, number> = Object.fromEntries(
+/** 0 = Montag … 6 = Sonntag */
+export const wochentag = (d: Datum) => (alsDate(d).getUTCDay() + 6) % 7;
+export const istWochenende = (d: Datum) => wochentag(d) > 4;
+export const montagVon = (d: Datum) => plusTage(d, -wochentag(d));
+/** Samstag/Sonntag → folgender Montag, sonst unverändert */
+export const werktag = (d: Datum) => (istWochenende(d) ? plusTage(d, 7 - wochentag(d)) : d);
+/** Mo–Fr der Woche, die mit `montag` beginnt */
+export const arbeitswoche = (montag: Datum) => [0, 1, 2, 3, 4].map((i) => plusTage(montag, i));
+
+export function tagInfo(d: Datum) {
+    const [jahr, monat, tag] = d.split('-');
+    const t = WOCHENTAGE[wochentag(d)] ?? { kurz: '', lang: '' };
+    return { kurz: t.kurz, lang: t.lang, datum: `${tag}.${monat}.`, jahr: Number(jahr) };
+}
+/** z. B. "Donnerstag, 08.10.2026" */
+export const tagLang = (d: Datum) => {
+    const t = tagInfo(d);
+    return `${t.lang}, ${t.datum}${t.jahr}`;
+};
+
+/** ISO-Kalenderwoche */
+export function kalenderwoche(d: Datum) {
+    const donnerstag = alsDate(plusTage(montagVon(d), 3)); // bestimmt das Jahr der Woche
+    const jan1 = Date.UTC(donnerstag.getUTCFullYear(), 0, 1);
+    return Math.floor((donnerstag.getTime() - jan1) / 86_400_000 / 7) + 1;
+}
+
+/** Heutiges Datum und Uhrzeit in deutscher Zeit, unabhängig von der Zeitzone des Servers */
+export function zeitstand(jetzt: Date): { heute: Datum; jetzt: number } {
+    const teile: Record<string, string> = Object.fromEntries(
         new Intl.DateTimeFormat('en-GB', {
             timeZone: 'Europe/Berlin',
             year: 'numeric',
@@ -59,36 +90,11 @@ export function zeitstand(datum: Date): Zeitstand {
             minute: '2-digit',
             hourCycle: 'h23',
         })
-            .formatToParts(datum)
-            .map((t) => [t.type, Number(t.value)]),
+            .formatToParts(jetzt)
+            .map((t) => [t.type, t.value]),
     );
-    const { year = 0, month = 1, day = 1, hour = 0, minute = 0 } = teile;
-    const tag = new Date(Date.UTC(year, month - 1, day));
-    const wochentag = (tag.getUTCDay() + 6) % 7; // 0 = Montag
-    const wochenende = wochentag > 4;
-    const montag = new Date(tag);
-    montag.setUTCDate(tag.getUTCDate() - wochentag + (wochenende ? 7 : 0));
     return {
-        montag: montag.toISOString().slice(0, 10),
-        heute: wochenende ? -1 : wochentag,
-        jetzt: hour * 60 + minute,
+        heute: `${teile.year}-${teile.month}-${teile.day}`,
+        jetzt: Number(teile.hour) * 60 + Number(teile.minute),
     };
-}
-
-export function wochentage(montag: string) {
-    return WOCHENTAGE.map((t, i) => {
-        const d = new Date(`${montag}T00:00:00Z`);
-        d.setUTCDate(d.getUTCDate() + i);
-        const tt = String(d.getUTCDate()).padStart(2, '0');
-        const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
-        return { kurz: t.kurz, lang: t.lang, datum: `${tt}.${mm}.`, jahr: d.getUTCFullYear() };
-    });
-}
-
-/** ISO-Kalenderwoche eines Montags */
-export function kalenderwoche(montag: string) {
-    const d = new Date(`${montag}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + 3); // Donnerstag derselben Woche bestimmt das Jahr
-    const jan1 = Date.UTC(d.getUTCFullYear(), 0, 1);
-    return Math.floor((d.getTime() - jan1) / 86_400_000 / 7) + 1;
 }

@@ -9,6 +9,8 @@ const { large } = defineProps<{ large?: boolean }>();
             :class="large ? 'text-stat' : 'text-title'"
             >SENSORTEC</span
         >
-        <span class="font-mono text-xs text-muted">Raumbuchung</span>
+        <span class="font-mono text-xs text-muted" :class="{ 'hidden lg:inline': !large }"
+            >Raumbuchung</span
+        >
     </div>
 </template>

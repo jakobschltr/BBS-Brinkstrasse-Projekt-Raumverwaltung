@@ -1,3 +1,5 @@
-export default defineNuxtRouteMiddleware(() => {
-    if (!useRolle().istFacility.value) return navigateTo('/');
+export default defineNuxtRouteMiddleware(async () => {
+    const { laden, istFacility } = useRolle();
+    await laden();
+    if (!istFacility.value) return navigateTo('/');
 });

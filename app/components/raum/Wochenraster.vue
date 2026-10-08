@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import type { Raum } from '~/types/raum';
 
-const { raum: r } = defineProps<{ raum: Raum }>();
+const { raum: r, montag } = defineProps<{ raum: Raum; montag: Datum }>();
 const { imRaum, oeffneAb, bearbeite, istMeine, darfBearbeiten } = useBuchung();
-const { heute, jetzt, tage, klickMinute } = useZeit();
+const { heute, jetzt, tagVorbei, klickMinute } = useZeit();
 
-const tagVorbei = (tag: number) =>
-    tag < heute.value || (tag === heute.value && jetzt.value >= TAG_ENDE - 15);
+const tage = computed(() => arbeitswoche(montag).map((iso) => Object.assign(tagInfo(iso), { iso })));
 
-function klick(e: MouseEvent, tag: number) {
-    if (!r.aktiv || tagVorbei(tag)) return;
+function klick(e: MouseEvent, datum: Datum) {
+    if (!r.aktiv || tagVorbei(datum)) return;
     const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    oeffneAb(r.id, tag, klickMinute((e.clientY - b.top) / b.height, tag));
+    oeffneAb(r.id, datum, klickMinute((e.clientY - b.top) / b.height, datum));
 }
 </script>
 
@@ -20,10 +19,10 @@ function klick(e: MouseEvent, tag: number) {
         <div class="grid-woche grid min-w-190">
             <div />
             <div
-                v-for="(t, i) in tage"
-                :key="t.kurz"
+                v-for="t in tage"
+                :key="t.iso"
                 class="flex items-baseline gap-2 border-b border-ink p-2"
-                :class="i === heute ? 'text-primary' : 'text-ink'"
+                :class="t.iso === heute ? 'text-primary' : 'text-ink'"
             >
                 <span class="font-display text-base font-semibold tracking-caps uppercase">{{
                     t.kurz
@@ -40,22 +39,24 @@ function klick(e: MouseEvent, tag: number) {
                 >
             </div>
             <div
-                v-for="(t, i) in tage"
-                :key="t.kurz"
+                v-for="t in tage"
+                :key="t.iso"
                 class="relative h-144 border-l border-line"
                 :class="[
                     r.aktiv ? 'bg-free-bg' : 'bg-gesperrt',
-                    r.aktiv && !tagVorbei(i) ? 'cursor-copy' : '',
+                    r.aktiv && !tagVorbei(t.iso) ? 'cursor-copy' : '',
                 ]"
-                @click="klick($event, i)"
+                @click="klick($event, t.iso)"
             >
                 <div class="raster-y pointer-events-none absolute inset-0" />
                 <div
                     class="pointer-events-none absolute inset-x-0 top-0 bg-past"
-                    :style="{ height: tagVorbei(i) ? '100%' : i === heute ? prozent(jetzt) : '0%' }"
+                    :style="{
+                        height: tagVorbei(t.iso) ? '100%' : t.iso === heute ? prozent(jetzt) : '0%',
+                    }"
                 />
                 <button
-                    v-for="x in imRaum(r.id, i)"
+                    v-for="x in imRaum(r.id, t.iso)"
                     :key="x.id"
                     type="button"
                     :title="`${x.titel} · ${x.von}`"
@@ -78,7 +79,7 @@ function klick(e: MouseEvent, tag: number) {
                     <span class="text-xs opacity-80">{{ x.von }}</span>
                 </button>
                 <div
-                    v-if="i === heute"
+                    v-if="t.iso === heute"
                     class="pointer-events-none absolute inset-x-0 h-0.5 bg-primary"
                     :style="{ top: prozent(jetzt) }"
                 />
