@@ -1,9 +1,9 @@
 <script setup lang="ts">
 useHead({ title: 'Belegung · SensorTec Raumbuchung' });
 const { raeume, reservierungen, belegtJetzt } = useBuchung();
-const { heute, jetzt, ersterTag, tagVorbei } = useZeit();
+const { heute, jetzt, tagVorbei } = useZeit();
 
-const datum = ref(ersterTag.value);
+const datum = useDatumParam();
 const gebaeude = ref<'Alle' | 'A' | 'B'>('Alle');
 const istHeute = computed(() => datum.value === heute.value);
 

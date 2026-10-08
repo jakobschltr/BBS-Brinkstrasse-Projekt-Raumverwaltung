@@ -5,7 +5,9 @@ const { raum: r, montag } = defineProps<{ raum: Raum; montag: Datum }>();
 const { imRaum, oeffneAb, bearbeite, istMeine, darfBearbeiten } = useBuchung();
 const { heute, jetzt, tagVorbei, klickMinute } = useZeit();
 
-const tage = computed(() => arbeitswoche(montag).map((iso) => Object.assign(tagInfo(iso), { iso })));
+const tage = computed(() =>
+    arbeitswoche(montag).map((iso) => Object.assign(tagInfo(iso), { iso })),
+);
 
 function klick(e: MouseEvent, datum: Datum) {
     if (!r.aktiv || tagVorbei(datum)) return;

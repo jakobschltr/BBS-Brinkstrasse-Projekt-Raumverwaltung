@@ -38,7 +38,7 @@ function klick(e: MouseEvent) {
 <template>
     <div class="grid-belegung grid h-11 items-center border-b border-line">
         <NuxtLink
-            :to="`/raeume/${r.id}`"
+            :to="{ path: `/raeume/${r.id}`, query: { date: datum } }"
             class="flex h-full flex-col justify-center pr-3 text-ink no-underline hover:text-primary"
         >
             <span class="truncate font-medium">{{ r.name }}</span>

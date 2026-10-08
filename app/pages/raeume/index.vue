@@ -3,7 +3,7 @@ import type { Raum } from '~/types/raum';
 
 useHead({ title: 'Raumsuche · SensorTec Raumbuchung' });
 const { raeume, konflikte, imRaum, oeffneDialog } = useBuchung();
-const { heute, ersterTag, vorbei, fruehestens } = useZeit();
+const { heute, vorbei, fruehestens } = useZeit();
 
 interface Suche {
     datum: Datum;
@@ -14,9 +14,10 @@ interface Suche {
     gebaeude: 'Alle' | 'A' | 'B';
 }
 // Standard: nächste volle halbe Stunde am ersten buchbaren Tag, eine Stunde lang
-const startVorschlag = Math.min(Math.ceil(fruehestens(ersterTag.value) / 30) * 30, TAG_ENDE - 60);
+const datumParam = useDatumParam();
+const startVorschlag = Math.min(Math.ceil(fruehestens(datumParam.value) / 30) * 30, TAG_ENDE - 60);
 const q = reactive<Suche>({
-    datum: ersterTag.value,
+    datum: datumParam.value,
     von: startVorschlag,
     bis: startVorschlag + 60,
     personen: 6,
@@ -37,6 +38,13 @@ function merken() {
 }
 
 const dauer = computed(() => Math.max(15, q.bis - q.von));
+// Gültige Werktage in die URL übernehmen (?date=…), ungültige Eingaben nur im Feld markieren
+watch(
+    () => q.datum,
+    (d) => {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(d) && !istWochenende(d)) datumParam.value = d;
+    },
+);
 const datumFalsch = computed(() => !/^\d{4}-\d{2}-\d{2}$/.test(q.datum) || istWochenende(q.datum));
 const imVorbei = computed(() => !datumFalsch.value && vorbei(q.datum, q.von));
 const gueltig = computed(() => q.bis > q.von && !datumFalsch.value && !imVorbei.value);
@@ -234,7 +242,7 @@ function reservieren(r: Raum, start = q.von, ende = q.bis) {
                 >
                     <div class="min-w-0 flex-1 basis-65">
                         <NuxtLink
-                            :to="`/raeume/${r.id}`"
+                            :to="{ path: `/raeume/${r.id}`, query: { date: q.datum } }"
                             class="text-name font-semibold text-ink no-underline hover:text-primary"
                             >{{ r.name }}</NuxtLink
                         >
@@ -297,7 +305,7 @@ function reservieren(r: Raum, start = q.von, ende = q.bis) {
                         class="flex flex-wrap items-baseline gap-x-6 gap-y-2 border-b border-line py-3 text-muted"
                     >
                         <NuxtLink
-                            :to="`/raeume/${r.id}`"
+                            :to="{ path: `/raeume/${r.id}`, query: { date: q.datum } }"
                             class="min-w-60 font-medium text-ink no-underline hover:text-primary"
                             >{{ r.name }}</NuxtLink
                         >

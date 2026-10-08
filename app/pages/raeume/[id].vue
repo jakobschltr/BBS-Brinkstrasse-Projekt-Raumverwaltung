@@ -5,8 +5,7 @@ definePageMeta({ validate: (route) => !!useBuchung().raum(Number(route.params.id
 const route = useRoute();
 const router = useRouter();
 const { raeume, raum, oeffneDialog } = useBuchung();
-const { ersterTag } = useZeit();
-const woche = ref(ersterTag.value);
+const woche = useDatumParam();
 
 const r = computed(() => raum(Number(route.params.id)));
 useHead({ title: () => `${r.value?.name ?? 'Raum'} · SensorTec Raumbuchung` });
@@ -68,7 +67,12 @@ function zurueck() {
                     hide-label
                     :options="raumOptionen"
                     class="min-w-65"
-                    @update:model-value="navigateTo(`/raeume/${$event}`, { replace: true })"
+                    @update:model-value="
+                        navigateTo(
+                            { path: `/raeume/${$event}`, query: route.query },
+                            { replace: true },
+                        )
+                    "
                 />
                 <UiButton :disabled="!r.aktiv" @click="reservieren">Reservieren</UiButton>
             </div>
