@@ -22,26 +22,19 @@
     "printWidth": 100,
     "overrides": [
         {
-            "files": [
-                "nuxt.config.ts"
-            ],
+            "files": ["nuxt.config.ts"],
             "options": {
                 "printWidth": 50
             }
         },
         {
-            "files": [
-                "*.yml",
-                "*.yaml"
-            ],
+            "files": ["*.yml", "*.yaml"],
             "options": {
                 "tabWidth": 2
             }
         },
         {
-            "files": [
-                "*.md"
-            ],
+            "files": ["*.md"],
             "options": {
                 "proseWrap": "preserve"
             }
