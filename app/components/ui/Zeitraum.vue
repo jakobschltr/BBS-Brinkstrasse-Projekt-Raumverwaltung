@@ -14,30 +14,47 @@ const DAUERN = [
     { min: 120, label: '2 Std' },
 ];
 
-/** "HH:MM" → Minuten, auf 15 Min gerundet und auf [min, max] begrenzt; null bei leer/ungültig */
-function minuten(wert: string, min: number, max: number) {
+/** "HH:MM" → Minuten seit 00:00; null bei leer/unvollständig */
+function minuten(wert: string) {
     const m = /^(\d{2}):(\d{2})/.exec(wert);
-    if (!m) return null;
-    const roh = Number(m[1]) * 60 + Number(m[2]);
-    return Math.min(Math.max(Math.round(roh / 15) * 15, min), max);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
-function setzeVon(e: Event) {
-    const feld = e.target as HTMLInputElement;
-    const neu = minuten(feld.value, TAG_START, TAG_ENDE - 15);
-    if (neu === null) return (feld.value = zeit(von.value));
+function neuerBeginn(m: number) {
     const dauer = Math.max(15, bis.value - von.value);
-    von.value = neu;
-    bis.value = Math.min(neu + dauer, TAG_ENDE);
-    feld.value = zeit(neu);
+    von.value = m;
+    bis.value = Math.min(m + dauer, TAG_ENDE);
 }
 
-function setzeBis(e: Event) {
+// Beim Tippen feuert das Feld schon nach jeder Ziffer (z. B. "0" → 00:30). Deshalb hier nur
+// gültige Werte übernehmen und das Feld nie überschreiben; gerundet wird erst beim Verlassen.
+function tippeVon(e: Event) {
+    const m = minuten((e.target as HTMLInputElement).value);
+    if (m !== null && m >= TAG_START && m <= TAG_ENDE - 15) neuerBeginn(m);
+}
+function tippeBis(e: Event) {
+    const m = minuten((e.target as HTMLInputElement).value);
+    if (m !== null && m > TAG_START && m <= TAG_ENDE) bis.value = m;
+}
+
+/** Beim Verlassen: auf 15 Min runden, in den Tag begrenzen, Feld angleichen */
+const raster = (m: number, min: number, max: number) =>
+    Math.min(Math.max(Math.round(m / 15) * 15, min), max);
+
+function verlasseVon(e: Event) {
     const feld = e.target as HTMLInputElement;
-    const neu = minuten(feld.value, TAG_START + 15, TAG_ENDE);
-    if (neu === null) return (feld.value = zeit(bis.value));
-    bis.value = neu;
-    feld.value = zeit(neu);
+    const m = minuten(feld.value);
+    if (m !== null) {
+        const gerundet = raster(m, TAG_START, TAG_ENDE - 15);
+        if (gerundet !== von.value) neuerBeginn(gerundet);
+    }
+    feld.value = zeit(von.value);
+}
+function verlasseBis(e: Event) {
+    const feld = e.target as HTMLInputElement;
+    const m = minuten(feld.value);
+    if (m !== null) bis.value = raster(m, TAG_START + 15, TAG_ENDE);
+    feld.value = zeit(bis.value);
 }
 
 const id = useId();
@@ -59,7 +76,8 @@ const id = useId();
                     :aria-describedby="id"
                     class="h-control w-full rounded-sm border bg-surface px-3 font-mono text-ink"
                     :class="invalid ? 'border-danger' : 'border-line'"
-                    @change="setzeVon"
+                    @input="tippeVon"
+                    @blur="verlasseVon"
                 />
             </label>
             <span class="text-muted" aria-hidden="true">bis</span>
@@ -75,7 +93,8 @@ const id = useId();
                     :aria-describedby="id"
                     class="h-control w-full rounded-sm border bg-surface px-3 font-mono text-ink"
                     :class="invalid ? 'border-danger' : 'border-line'"
-                    @change="setzeBis"
+                    @input="tippeBis"
+                    @blur="verlasseBis"
                 />
             </label>
         </div>
