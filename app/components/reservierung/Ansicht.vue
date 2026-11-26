@@ -5,7 +5,7 @@ const rm = computed(() => r.value && raum(r.value.raumId));
 </script>
 
 <template>
-    <UiModal v-if="r" kicker="Reservierung" :title="r.titel" @close="r = null">
+    <UiModal v-if="r" kicker="Reservierung" :title="r.titel" @close="r = undefined">
         <template #meta>
             <div class="mt-1 font-mono text-label text-muted">
                 {{ tagLang(r.datum) }} · {{ zeit(r.start) }}–{{ zeit(r.ende) }} Uhr
@@ -38,7 +38,7 @@ const rm = computed(() => r.value && raum(r.value.raumId));
             <span class="text-label text-muted"
                 >Nur die buchende Person kann den Termin ändern.</span
             >
-            <UiButton variant="secondary" @click="r = null">Schließen</UiButton>
+            <UiButton variant="secondary" @click="r = undefined">Schließen</UiButton>
         </template>
     </UiModal>
 </template>

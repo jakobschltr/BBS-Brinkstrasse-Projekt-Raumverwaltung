@@ -4,11 +4,12 @@ import type { Raum } from '~/types/raum';
 const e = defineModel<Raum>({ required: true });
 const emit = defineEmits<{ speichern: []; abbrechen: [] }>();
 
-function toggle(x: string) {
-    e.value.ausstattung = e.value.ausstattung.includes(x)
-        ? e.value.ausstattung.filter((y) => y !== x)
-        : [...e.value.ausstattung, x];
-}
+const toggle = (x: string) => {
+    const { ausstattung } = e.value;
+    e.value.ausstattung = ausstattung.includes(x)
+        ? ausstattung.filter((y) => y !== x)
+        : [...ausstattung, x];
+};
 </script>
 
 <template>
@@ -50,11 +51,10 @@ function toggle(x: string) {
                         type="button"
                         :aria-pressed="e.ausstattung.includes(x)"
                         class="min-h-control rounded-sm border px-3.5 font-medium"
-                        :class="
-                            e.ausstattung.includes(x)
-                                ? 'border-ink bg-ink text-surface'
-                                : 'border-line bg-surface text-ink'
-                        "
+                        :class="{
+                            'border-ink bg-ink text-surface': e.ausstattung.includes(x),
+                            'border-line bg-surface text-ink': !e.ausstattung.includes(x),
+                        }"
                         @click="toggle(x)"
                     >
                         {{ x }}

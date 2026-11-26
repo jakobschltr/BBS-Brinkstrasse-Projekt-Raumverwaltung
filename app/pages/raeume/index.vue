@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import type { Raum } from '~/types/raum';
+import type { Gebaeude, Raum } from '~/types/raum';
 
 useHead({ title: 'Raumsuche · SensorTec Raumbuchung' });
 const { raeume, konflikte, imRaum, oeffneDialog } = useBuchung();
 const { heute, vorbei, fruehestens } = useZeit();
 
-interface Suche {
+type Suche = {
     datum: Datum;
     von: number;
     bis: number;
     personen: number;
-    ausstattung: string[];
-    gebaeude: 'Alle' | 'A' | 'B';
-}
+    ausstattung: Raum['ausstattung'];
+    gebaeude: 'Alle' | Gebaeude;
+};
 // Standard: nächste volle halbe Stunde am ersten buchbaren Tag, eine Stunde lang
 const datumParam = useDatumParam();
 const startVorschlag = Math.min(Math.ceil(fruehestens(datumParam.value) / 30) * 30, TAG_ENDE - 60);
@@ -24,28 +24,27 @@ const q = reactive<Suche>({
     ausstattung: [],
     gebaeude: 'Alle',
 });
-// Platzhalter, später aus dem Suchverlauf des Nutzers
 // Zuletzt gesucht: pro Browser gespeichert, wenn aus der Suche heraus reserviert wird
 const verlauf = useLocalStorage<Suche[]>('raumsuche-verlauf', []);
 const zuletzt = computed(() => verlauf.value.filter((s) => !vorbei(s.datum, s.von)).slice(0, 3));
-function merken() {
+const merken = () => {
     const eintrag = { ...q, ausstattung: [...q.ausstattung] };
     const schluessel = JSON.stringify(eintrag);
     verlauf.value = [
         eintrag,
         ...verlauf.value.filter((s) => JSON.stringify(s) !== schluessel),
     ].slice(0, 5);
-}
+};
 
 const dauer = computed(() => Math.max(15, q.bis - q.von));
 // Gültige Werktage in die URL übernehmen (?date=…), ungültige Eingaben nur im Feld markieren
 watch(
     () => q.datum,
     (d) => {
-        if (/^\d{4}-\d{2}-\d{2}$/.test(d) && !istWochenende(d)) datumParam.value = d;
+        if (istDatum(d) && !istWochenende(d)) datumParam.value = d;
     },
 );
-const datumFalsch = computed(() => !/^\d{4}-\d{2}-\d{2}$/.test(q.datum) || istWochenende(q.datum));
+const datumFalsch = computed(() => !istDatum(q.datum) || istWochenende(q.datum));
 const imVorbei = computed(() => !datumFalsch.value && vorbei(q.datum, q.von));
 const gueltig = computed(() => q.bis > q.von && !datumFalsch.value && !imVorbei.value);
 const passtGrund = (r: Raum) =>
@@ -61,24 +60,23 @@ const frei = computed(() =>
 );
 const belegt = computed(() => (gueltig.value ? kandidaten.value.filter((r) => !istFrei(r)) : []));
 
-function freiesFenster(r: Raum) {
+const freiesFenster = (r: Raum) => {
     const res = imRaum(r.id, q.datum);
     const a = Math.max(TAG_START, ...res.filter((x) => x.ende <= q.von).map((x) => x.ende));
     const b = Math.min(TAG_ENDE, ...res.filter((x) => x.start >= q.bis).map((x) => x.start));
     return `frei ${zeit(a)}–${zeit(b)}`;
-}
+};
 
-function naechsteFreieZeit(r: Raum) {
-    for (let s = q.von; s + dauer.value <= TAG_ENDE; s += 15)
-        if (!konflikte(r.id, q.datum, s, s + dauer.value).length) return s;
-    return null;
-}
+const naechsteFreieZeit = (r: Raum) =>
+    startzeiten(q.von, dauer.value).find(
+        (s) => !konflikte(r.id, q.datum, s, s + dauer.value).length,
+    );
 
 const alternativen = computed(() => {
     if (frei.value.length || !gueltig.value) return [];
     const spaeter = belegt.value
         .map((r) => ({ r, s: naechsteFreieZeit(r) }))
-        .filter((x): x is { r: Raum; s: number } => x.s !== null)
+        .filter((x): x is { r: Raum; s: number } => x.s !== undefined)
         .toSorted((a, b) => a.s - b.s)
         .map(({ r, s }) => ({
             r,
@@ -125,11 +123,11 @@ const leerText = computed(() => {
     return `Für ${tagLang(q.datum)}, ${kurzzeit(q.von)} bis ${kurzzeit(q.bis)} Uhr ist kein Raum${mit} für ${q.personen} Personen${wo} frei.`;
 });
 
-function ausstattungUmschalten(e: string, an: boolean) {
+const ausstattungUmschalten = (e: string, an: boolean) => {
     q.ausstattung = an ? [...q.ausstattung, e] : q.ausstattung.filter((x) => x !== e);
-}
+};
 
-function reservieren(r: Raum, start = q.von, ende = q.bis) {
+const reservieren = (r: Raum, start = q.von, ende = q.bis) => {
     merken();
     oeffneDialog({
         raumId: r.id,
@@ -138,7 +136,7 @@ function reservieren(r: Raum, start = q.von, ende = q.bis) {
         ende,
         personen: Math.min(q.personen, r.kapazitaet),
     });
-}
+};
 </script>
 
 <template>

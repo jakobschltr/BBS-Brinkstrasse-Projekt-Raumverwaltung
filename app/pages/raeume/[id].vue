@@ -36,19 +36,19 @@ const angaben = computed(() =>
 );
 
 // Gewählte Woche übernehmen, solange der Tag noch buchbar ist
-function reservieren() {
-    if (r.value)
-        oeffneDialog({
-            raumId: r.value.id,
-            datum: tagVorbei(woche.value) ? undefined : woche.value,
-        });
-}
+const reservieren = () => {
+    if (!r.value) return;
+    oeffneDialog({
+        raumId: r.value.id,
+        datum: tagVorbei(woche.value) ? undefined : woche.value,
+    });
+};
 
 // Direkt aufgerufen (kein Verlauf in der App): zur Raumsuche statt aus der App heraus
-function zurueck() {
-    if (window.history.state?.back) router.back();
-    else navigateTo('/raeume');
-}
+const zurueck = () => {
+    if (!window.history.state?.back) return navigateTo('/raeume');
+    router.back();
+};
 </script>
 
 <template>

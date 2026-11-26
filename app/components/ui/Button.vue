@@ -18,7 +18,7 @@ const klassen = {
     link: 'text-primary font-medium px-2.5 hover:underline',
     danger: 'bg-danger text-surface font-semibold px-3.5',
     'danger-link': 'text-danger font-medium px-2.5 hover:underline',
-};
+} as const;
 </script>
 
 <template>

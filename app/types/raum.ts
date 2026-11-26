@@ -1,6 +1,8 @@
+import type { Datum } from '~/utils/zeit';
+
 export type Gebaeude = 'A' | 'B';
 
-export interface Raum {
+export type Raum = {
     id: number;
     name: string;
     code: string;
@@ -10,13 +12,12 @@ export interface Raum {
     ausstattung: string[];
     aktiv: boolean;
     hinweis: string;
-}
+};
 
-export interface Reservierung {
+export type Reservierung = {
     id: number;
-    raumId: number;
-    /** YYYY-MM-DD */
-    datum: string;
+    raumId: Raum['id'];
+    datum: Datum;
     /** Minuten seit 00:00 */
     start: number;
     ende: number;
@@ -26,4 +27,4 @@ export interface Reservierung {
     /** Anzeigename der buchenden Person */
     von: string;
     userId: string;
-}
+};

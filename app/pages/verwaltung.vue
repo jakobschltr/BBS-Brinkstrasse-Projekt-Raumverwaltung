@@ -7,11 +7,11 @@ const { raeume, reservierungen, raum, bearbeite, storniere, meldung, raumSpeiche
 const { vorbei } = useZeit();
 
 const tab = ref<'raeume' | 'res'>('raeume');
-const entwurf = ref<Raum | null>(null);
+const entwurf = ref<Raum>();
 const speichert = ref(false);
 const sortiert = computed(() => raeume.value.toSorted((a, b) => a.code.localeCompare(b.code)));
 
-function neuerRaum() {
+const neuerRaum = () => {
     tab.value = 'raeume';
     entwurf.value = {
         id: 0,
@@ -24,9 +24,9 @@ function neuerRaum() {
         aktiv: true,
         hinweis: '',
     };
-}
+};
 
-async function entwurfSpeichern() {
+const entwurfSpeichern = async () => {
     const e = entwurf.value;
     if (!e || speichert.value) return;
     const raumDaten = { ...e, name: e.name.trim(), code: e.code.trim(), hinweis: e.hinweis.trim() };
@@ -43,17 +43,17 @@ async function entwurfSpeichern() {
     speichert.value = false;
     if (fehler) return meldung(fehler);
     meldung(`Gespeichert: ${raumDaten.name}`);
-    entwurf.value = null;
-}
+    entwurf.value = undefined;
+};
 
-async function sperreUmschalten(r: Raum) {
+const sperreUmschalten = async (r: Raum) => {
     const fehler = await raumSpeichern({
         ...r,
         aktiv: !r.aktiv,
         hinweis: r.aktiv ? r.hinweis || 'Durch Facility Management gesperrt' : '',
     });
     meldung(fehler ?? `${r.name} ${r.aktiv ? 'gesperrt' : 'freigegeben'}.`);
-}
+};
 
 // Reservierungen: standardmäßig anstehende, optional ein bestimmter Tag
 const zeitraum = ref<'anstehend' | 'alle'>('anstehend');
@@ -104,9 +104,10 @@ const leerText = computed(() => {
                     type="button"
                     :aria-selected="tab === t.k"
                     class="mr-4 min-h-control border-b-3 px-1 font-display text-lg font-semibold tracking-caps uppercase"
-                    :class="
-                        tab === t.k ? 'border-primary text-ink' : 'border-transparent text-muted'
-                    "
+                    :class="{
+                        'border-primary text-ink': tab === t.k,
+                        'border-transparent text-muted': tab !== t.k,
+                    }"
                     @click="tab = t.k"
                 >
                     {{ t.l }}
@@ -123,7 +124,7 @@ const leerText = computed(() => {
                 v-if="entwurf"
                 v-model="entwurf"
                 @speichern="entwurfSpeichern"
-                @abbrechen="entwurf = null"
+                @abbrechen="entwurf = undefined"
             />
             <div class="mt-4 overflow-x-auto">
                 <table class="w-full min-w-250 text-left">
@@ -221,7 +222,10 @@ const leerText = computed(() => {
                             v-for="r in gefiltert"
                             :key="r.id"
                             class="grid-reservierungen grid min-h-13 items-center gap-4 border-b border-line"
-                            :class="vorbei(r.datum, r.ende) ? 'text-muted' : 'text-ink'"
+                            :class="{
+                                'text-muted': vorbei(r.datum, r.ende),
+                                'text-ink': !vorbei(r.datum, r.ende),
+                            }"
                         >
                             <td class="font-mono text-label">
                                 {{ tagInfo(r.datum).kurz }} {{ tagInfo(r.datum).datum }}

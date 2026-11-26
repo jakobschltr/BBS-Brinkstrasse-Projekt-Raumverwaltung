@@ -2,7 +2,7 @@
  * Heutiges Datum und Uhrzeit (deutsche Zeit). Wird pro Request auf dem Server berechnet und
  * per useState an den Browser übergeben (keine Hydration-Abweichung); app.vue aktualisiert minütlich.
  */
-export function useZeit() {
+export const useZeit = () => {
     const stand = useState('zeitstand', () => zeitstand(new Date()));
 
     const heute = computed(() => stand.value.heute);
@@ -31,4 +31,4 @@ export function useZeit() {
     const aktualisieren = () => (stand.value = zeitstand(new Date()));
 
     return { heute, jetzt, vorbei, tagVorbei, ersterTag, fruehestens, klickMinute, aktualisieren };
-}
+};

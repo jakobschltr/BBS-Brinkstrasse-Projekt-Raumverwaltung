@@ -12,50 +12,48 @@ const DAUERN = [
     { min: 60, label: '1 Std' },
     { min: 90, label: '1,5 Std' },
     { min: 120, label: '2 Std' },
-];
+] as const;
 
-/** "HH:MM" → Minuten seit 00:00; null bei leer/unvollständig */
-function minuten(wert: string) {
-    const m = /^(\d{2}):(\d{2})/.exec(wert);
-    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-}
+/** "HH:MM" → Minuten seit 00:00; undefined bei leer/unvollständig */
+const minuten = (wert: string) => {
+    const [, h, m] = /^(\d{2}):(\d{2})/.exec(wert) ?? [];
+    return h && m ? Number(h) * 60 + Number(m) : undefined;
+};
 
-function neuerBeginn(m: number) {
+const neuerBeginn = (m: number) => {
     const dauer = Math.max(15, bis.value - von.value);
     von.value = m;
     bis.value = Math.min(m + dauer, TAG_ENDE);
-}
+};
 
 // Beim Tippen feuert das Feld schon nach jeder Ziffer (z. B. "0" → 00:30). Deshalb hier nur
 // gültige Werte übernehmen und das Feld nie überschreiben; gerundet wird erst beim Verlassen.
-function tippeVon(e: Event) {
+const tippeVon = (e: Event) => {
     const m = minuten((e.target as HTMLInputElement).value);
-    if (m !== null && m >= TAG_START && m <= TAG_ENDE - 15) neuerBeginn(m);
-}
-function tippeBis(e: Event) {
+    if (m !== undefined && m >= TAG_START && m <= TAG_ENDE - 15) neuerBeginn(m);
+};
+const tippeBis = (e: Event) => {
     const m = minuten((e.target as HTMLInputElement).value);
-    if (m !== null && m > TAG_START && m <= TAG_ENDE) bis.value = m;
-}
+    if (m !== undefined && m > TAG_START && m <= TAG_ENDE) bis.value = m;
+};
 
 /** Beim Verlassen: auf 15 Min runden, in den Tag begrenzen, Feld angleichen */
 const raster = (m: number, min: number, max: number) =>
     Math.min(Math.max(Math.round(m / 15) * 15, min), max);
 
-function verlasseVon(e: Event) {
+const verlasseVon = (e: Event) => {
     const feld = e.target as HTMLInputElement;
     const m = minuten(feld.value);
-    if (m !== null) {
-        const gerundet = raster(m, TAG_START, TAG_ENDE - 15);
-        if (gerundet !== von.value) neuerBeginn(gerundet);
-    }
+    const gerundet = m === undefined ? von.value : raster(m, TAG_START, TAG_ENDE - 15);
+    if (gerundet !== von.value) neuerBeginn(gerundet);
     feld.value = zeit(von.value);
-}
-function verlasseBis(e: Event) {
+};
+const verlasseBis = (e: Event) => {
     const feld = e.target as HTMLInputElement;
     const m = minuten(feld.value);
-    if (m !== null) bis.value = raster(m, TAG_START + 15, TAG_ENDE);
+    if (m !== undefined) bis.value = raster(m, TAG_START + 15, TAG_ENDE);
     feld.value = zeit(bis.value);
-}
+};
 
 const id = useId();
 </script>
@@ -75,7 +73,7 @@ const id = useId();
                     :aria-invalid="invalid || undefined"
                     :aria-describedby="id"
                     class="h-control w-full rounded-sm border bg-surface px-3 font-mono text-ink"
-                    :class="invalid ? 'border-danger' : 'border-line'"
+                    :class="{ 'border-danger': invalid, 'border-line': !invalid }"
                     @input="tippeVon"
                     @blur="verlasseVon"
                 />
@@ -92,7 +90,7 @@ const id = useId();
                     :aria-invalid="invalid || undefined"
                     :aria-describedby="id"
                     class="h-control w-full rounded-sm border bg-surface px-3 font-mono text-ink"
-                    :class="invalid ? 'border-danger' : 'border-line'"
+                    :class="{ 'border-danger': invalid, 'border-line': !invalid }"
                     @input="tippeBis"
                     @blur="verlasseBis"
                 />
@@ -106,11 +104,10 @@ const id = useId();
                 :aria-pressed="bis - von === d.min"
                 :disabled="von + d.min > TAG_ENDE"
                 class="min-h-control rounded-sm border px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
-                :class="
-                    bis - von === d.min
-                        ? 'border-ink bg-ink text-surface'
-                        : 'border-line bg-surface text-ink hover:border-ink'
-                "
+                :class="{
+                    'border-ink bg-ink text-surface': bis - von === d.min,
+                    'border-line bg-surface text-ink hover:border-ink': bis - von !== d.min,
+                }"
                 @click="bis = von + d.min"
             >
                 {{ d.label }}

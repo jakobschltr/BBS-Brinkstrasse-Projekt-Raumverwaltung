@@ -15,11 +15,12 @@ const vergangen = computed(() => meine.value.filter((r) => vorbei(r.datum, r.end
 
 const gruppen = computed(() =>
     [...new Set(anstehend.value.map((r) => r.datum))].map((d) => {
-        const t = tagInfo(d);
+        const { kurz, lang, datum: tagMonat, jahr } = tagInfo(d);
+        const relativ = { [heute.value]: 'Heute', [plusTage(heute.value, 1)]: 'Morgen' };
         return {
             datum: d,
-            label: d === heute.value ? 'Heute' : d === plusTage(heute.value, 1) ? 'Morgen' : t.lang,
-            anzeige: `${t.kurz} ${t.datum}${t.jahr}`,
+            label: relativ[d] ?? lang,
+            anzeige: `${kurz} ${tagMonat}${jahr}`,
             eintraege: anstehend.value.filter((r) => r.datum === d),
         };
     }),

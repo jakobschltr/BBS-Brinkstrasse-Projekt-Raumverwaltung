@@ -9,11 +9,11 @@ const tage = computed(() =>
     arbeitswoche(montag).map((iso) => Object.assign(tagInfo(iso), { iso })),
 );
 
-function klick(e: MouseEvent, datum: Datum) {
+const klick = (e: MouseEvent, datum: Datum) => {
     if (!r.aktiv || tagVorbei(datum)) return;
-    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    oeffneAb(r.id, datum, klickMinute((e.clientY - b.top) / b.height, datum));
-}
+    const { top, height } = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    oeffneAb(r.id, datum, klickMinute((e.clientY - top) / height, datum));
+};
 </script>
 
 <template>
@@ -24,7 +24,7 @@ function klick(e: MouseEvent, datum: Datum) {
                 v-for="t in tage"
                 :key="t.iso"
                 class="flex items-baseline gap-2 border-b border-ink p-2"
-                :class="t.iso === heute ? 'text-primary' : 'text-ink'"
+                :class="{ 'text-primary': t.iso === heute, 'text-ink': t.iso !== heute }"
             >
                 <span class="font-display text-base font-semibold tracking-caps uppercase">{{
                     t.kurz
@@ -44,10 +44,11 @@ function klick(e: MouseEvent, datum: Datum) {
                 v-for="t in tage"
                 :key="t.iso"
                 class="relative h-144 border-l border-line"
-                :class="[
-                    r.aktiv ? 'bg-free-bg' : 'bg-gesperrt',
-                    r.aktiv && !tagVorbei(t.iso) ? 'cursor-copy' : '',
-                ]"
+                :class="{
+                    'bg-free-bg': r.aktiv,
+                    'bg-gesperrt': !r.aktiv,
+                    'cursor-copy': r.aktiv && !tagVorbei(t.iso),
+                }"
                 @click="klick($event, t.iso)"
             >
                 <div class="raster-y pointer-events-none absolute inset-0" />
@@ -63,7 +64,7 @@ function klick(e: MouseEvent, datum: Datum) {
                     type="button"
                     :title="`${zeit(x.start)}–${zeit(x.ende)} · ${x.titel} · ${x.von}`"
                     class="absolute inset-x-1 flex flex-col gap-px overflow-hidden rounded-sm px-2 py-1 text-left text-surface"
-                    :class="istMeine(x) ? 'bg-primary' : 'bg-busy'"
+                    :class="{ 'bg-primary': istMeine(x), 'bg-busy': !istMeine(x) }"
                     :style="{
                         top: prozent(x.start),
                         height: `calc(${((x.ende - x.start) / TAG_SPANNE) * 100}% - 2px)`,

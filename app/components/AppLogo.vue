@@ -6,7 +6,7 @@ const { large } = defineProps<{ large?: boolean }>();
     <div class="flex items-baseline gap-2.5">
         <span
             class="font-display font-semibold tracking-logo"
-            :class="large ? 'text-stat' : 'text-title'"
+            :class="{ 'text-stat': large, 'text-title': !large }"
             >SENSORTEC</span
         >
         <span class="font-mono text-xs text-muted" :class="{ 'hidden lg:inline': !large }"

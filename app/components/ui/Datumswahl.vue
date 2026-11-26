@@ -7,15 +7,15 @@ const { ersterTag } = useZeit();
 const woche = computed(() => arbeitswoche(montagVon(datum.value)));
 const tagOptionen = computed(() =>
     woche.value.map((d) => {
-        const t = tagInfo(d);
-        return { value: d, label: t.kurz, sub: t.datum };
+        const { kurz, datum: tagMonat } = tagInfo(d);
+        return { value: d, label: kurz, sub: tagMonat };
     }),
 );
 
-function setze(d: string) {
+const setze = (d: string) => {
     // Leeres Feld (Datepicker gelöscht) ignorieren, Wochenende auf den folgenden Montag
-    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) datum.value = werktag(d);
-}
+    if (istDatum(d)) datum.value = werktag(d);
+};
 </script>
 
 <template>

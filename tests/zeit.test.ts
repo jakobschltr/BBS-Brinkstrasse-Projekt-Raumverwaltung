@@ -1,5 +1,13 @@
 import { expect, test } from 'bun:test';
-import { kalenderwoche, plusTage, tagInfo, werktag, wochentag, zeitstand } from '../app/utils/zeit';
+import {
+    kalenderwoche,
+    plusTage,
+    startzeiten,
+    tagInfo,
+    werktag,
+    wochentag,
+    zeitstand,
+} from '../app/utils/zeit';
 
 test('Datum und Uhrzeit in deutscher Zeit, unabhängig von der Server-Zeitzone', () => {
     // Do 08.10.2026 10:20 MESZ
@@ -32,4 +40,10 @@ test('Kalenderwoche, auch über den Jahreswechsel', () => {
     expect(kalenderwoche('2026-12-31')).toBe(53);
     expect(kalenderwoche('2027-01-04')).toBe(1);
     expect(kalenderwoche('2027-01-01')).toBe(53); // Fr 01.01.2027 gehört noch zu KW 53/2026
+});
+
+test('Startzeiten im Viertelstunden-Raster bis Tagesende', () => {
+    expect(startzeiten(1080, 30)).toEqual([1080, 1095, 1110]); // 18:00–18:30 … 18:30–19:00
+    expect(startzeiten(1110, 30)).toEqual([1110]);
+    expect(startzeiten(1125, 30)).toEqual([]);
 });

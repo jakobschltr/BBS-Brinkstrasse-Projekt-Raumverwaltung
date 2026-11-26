@@ -2,6 +2,8 @@
 import type { Database } from '~/types/database.types';
 import type { Reservierung } from '~/types/raum';
 
+type ReservierungZeile = Database['public']['Tables']['reservierungen']['Row'];
+
 const supabase = useSupabaseClient<Database>();
 const cache = useQueryCache();
 const { raeumeAbfrage, reservierungenAbfrage } = useBuchung();
@@ -19,9 +21,7 @@ onMounted(() => {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'reservierungen' }, (p) => {
             cache.setQueryData<Reservierung[]>(RESERVIERUNGEN_KEY, (alt = []) => {
                 if (p.eventType === 'DELETE') return alt.filter((r) => r.id !== p.old.id);
-                const neu = ausZeile(
-                    p.new as Database['public']['Tables']['reservierungen']['Row'],
-                );
+                const neu = ausZeile(p.new as ReservierungZeile);
                 return [...alt.filter((r) => r.id !== neu.id), neu];
             });
         })

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+type Anbieter = 'github' | 'google';
+
 definePageMeta({ layout: false });
 useHead({ title: 'Anmelden · SensorTec Raumbuchung' });
 
@@ -8,7 +10,7 @@ const { heute, jetzt } = useZeit();
 const standText = computed(() => `${tagLang(heute.value)} · ${zeit(jetzt.value)}`);
 
 const fehler = ref('');
-const laedt = ref<'github' | 'google' | null>(null);
+const laedt = ref<Anbieter>();
 
 watch(user, (u) => u && navigateTo(zielNachLogin(), { replace: true }), { immediate: true });
 
@@ -25,7 +27,7 @@ const stand = computed(() =>
     })),
 );
 
-async function mitAnbieter(provider: 'github' | 'google') {
+const mitAnbieter = async (provider: Anbieter) => {
     fehler.value = '';
     laedt.value = provider;
     const { error } = await supabase.auth.signInWithOAuth({
@@ -34,9 +36,9 @@ async function mitAnbieter(provider: 'github' | 'google') {
     });
     if (error) {
         fehler.value = 'Die Anmeldung beim Anbieter ist fehlgeschlagen. Bitte erneut versuchen.';
-        laedt.value = null;
+        laedt.value = undefined;
     }
-}
+};
 </script>
 
 <template>

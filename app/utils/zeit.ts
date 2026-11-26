@@ -1,11 +1,3 @@
-export const AUSSTATTUNG: Record<string, string> = {
-    Videokonferenz: 'Videokonferenztechnik',
-    Projektor: 'Projektor',
-    Bildschirm: 'Bildschirm',
-    Whiteboard: 'Whiteboard',
-    Laptops: 'Schulungslaptops',
-};
-
 export const TAG_START = 420; // 07:00
 export const TAG_ENDE = 1140; // 19:00
 export const TAG_SPANNE = TAG_ENDE - TAG_START;
@@ -18,6 +10,10 @@ export const prozent = (m: number) =>
 
 export const STUNDEN = Array.from({ length: 13 }, (_, i) => 7 + i);
 
+/** Mögliche Startminuten ab `ab` im Viertelstunden-Raster, bei denen `dauer` noch in den Tag passt */
+export const startzeiten = (ab: number, dauer: number) =>
+    Array.from({ length: Math.floor((TAG_ENDE - dauer - ab) / 15) + 1 }, (_, i) => ab + i * 15);
+
 /** Kurzform ohne führende Null und ohne ":00", z. B. 14 oder 9:30 */
 export const kurzzeit = (m: number) =>
     m % 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : String(m / 60);
@@ -29,6 +25,8 @@ export const standort = (r: { gebaeude: string; etage: string }) =>
 /** Kalenderdatum als YYYY-MM-DD (lexikografisch sortier- und vergleichbar) */
 export type Datum = string;
 
+export const istDatum = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+
 const WOCHENTAGE = [
     { kurz: 'Mo', lang: 'Montag' },
     { kurz: 'Di', lang: 'Dienstag' },
@@ -37,15 +35,15 @@ const WOCHENTAGE = [
     { kurz: 'Fr', lang: 'Freitag' },
     { kurz: 'Sa', lang: 'Samstag' },
     { kurz: 'So', lang: 'Sonntag' },
-];
+] as const;
 
 const alsDate = (d: Datum) => new Date(`${d}T00:00:00Z`);
 
-export function plusTage(d: Datum, n: number): Datum {
+export const plusTage = (d: Datum, n: number): Datum => {
     const x = alsDate(d);
     x.setUTCDate(x.getUTCDate() + n);
     return x.toISOString().slice(0, 10);
-}
+};
 
 /** 0 = Montag … 6 = Sonntag */
 export const wochentag = (d: Datum) => (alsDate(d).getUTCDay() + 6) % 7;
@@ -56,26 +54,26 @@ export const werktag = (d: Datum) => (istWochenende(d) ? plusTage(d, 7 - wochent
 /** Mo–Fr der Woche, die mit `montag` beginnt */
 export const arbeitswoche = (montag: Datum) => [0, 1, 2, 3, 4].map((i) => plusTage(montag, i));
 
-export function tagInfo(d: Datum) {
+export const tagInfo = (d: Datum) => {
     const [jahr, monat, tag] = d.split('-');
-    const t = WOCHENTAGE[wochentag(d)] ?? { kurz: '', lang: '' };
-    return { kurz: t.kurz, lang: t.lang, datum: `${tag}.${monat}.`, jahr: Number(jahr) };
-}
+    const { kurz, lang } = WOCHENTAGE[wochentag(d)] ?? { kurz: '', lang: '' };
+    return { kurz, lang, datum: `${tag}.${monat}.`, jahr: Number(jahr) };
+};
 /** z. B. "Donnerstag, 08.10.2026" */
 export const tagLang = (d: Datum) => {
-    const t = tagInfo(d);
-    return `${t.lang}, ${t.datum}${t.jahr}`;
+    const { lang, datum, jahr } = tagInfo(d);
+    return `${lang}, ${datum}${jahr}`;
 };
 
 /** ISO-Kalenderwoche */
-export function kalenderwoche(d: Datum) {
+export const kalenderwoche = (d: Datum) => {
     const donnerstag = alsDate(plusTage(montagVon(d), 3)); // bestimmt das Jahr der Woche
     const jan1 = Date.UTC(donnerstag.getUTCFullYear(), 0, 1);
     return Math.floor((donnerstag.getTime() - jan1) / 86_400_000 / 7) + 1;
-}
+};
 
 /** Heutiges Datum und Uhrzeit in deutscher Zeit, unabhängig von der Zeitzone des Servers */
-export function zeitstand(jetzt: Date): { heute: Datum; jetzt: number } {
+export const zeitstand = (jetzt: Date): { heute: Datum; jetzt: number } => {
     const teile: Record<string, string> = Object.fromEntries(
         new Intl.DateTimeFormat('en-GB', {
             timeZone: 'Europe/Berlin',
@@ -93,4 +91,4 @@ export function zeitstand(jetzt: Date): { heute: Datum; jetzt: number } {
         heute: `${teile.year}-${teile.month}-${teile.day}`,
         jetzt: Number(teile.hour) * 60 + Number(teile.minute),
     };
-}
+};

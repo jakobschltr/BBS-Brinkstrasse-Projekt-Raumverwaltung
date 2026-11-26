@@ -4,21 +4,21 @@ const { name } = useRolle();
 const { heute, vorbei, fruehestens } = useZeit();
 
 const versucht = ref(false);
-const serverFehler = ref<string | null>(null);
+const serverFehler = ref<string>();
 // Neuer Entwurf → Validierungs- und Serverzustand zurücksetzen
 watch(
     () => d.value?.id ?? d.value,
     () => {
         versucht.value = false;
-        serverFehler.value = null;
+        serverFehler.value = undefined;
     },
 );
 // Nach Eingaben ist eine alte Servermeldung (z. B. "inzwischen belegt") nicht mehr aktuell
-watch(d, () => (serverFehler.value = null), { deep: true });
+watch(d, () => (serverFehler.value = undefined), { deep: true });
 
 const rm = computed(() => d.value && raum(d.value.raumId));
 const dauer = computed(() => (d.value ? Math.max(15, d.value.ende - d.value.start) : 60));
-const ohneDatum = computed(() => !!d.value && !/^\d{4}-\d{2}-\d{2}$/.test(d.value.datum));
+const ohneDatum = computed(() => !!d.value && !istDatum(d.value.datum));
 const wochenende = computed(() => !!d.value && !ohneDatum.value && istWochenende(d.value.datum));
 const zeitFalsch = computed(() => !!d.value && d.value.ende <= d.value.start);
 const vergangen = computed(
@@ -37,29 +37,33 @@ const ohneTitel = computed(() => versucht.value && !d.value?.titel.trim());
 
 const fehler = computed(() => {
     if (!d.value || !rm.value) return [];
-    const f: string[] = [];
-    if (ohneDatum.value) f.push('Bitte ein Datum wählen.');
-    else if (wochenende.value) f.push('Am Wochenende kann nicht gebucht werden.');
-    if (zeitFalsch.value) f.push('Das Ende muss nach dem Beginn liegen.');
-    else if (vergangen.value)
-        f.push(`Der Beginn ${zeit(d.value.start)} Uhr liegt in der Vergangenheit.`);
-    if (!rm.value.aktiv)
-        f.push(`${rm.value.name} ist gesperrt${rm.value.hinweis ? ` (${rm.value.hinweis})` : ''}.`);
-    if (personenFalsch.value) f.push('Bitte die Anzahl der Teilnehmenden angeben.');
-    else if (zuViele.value)
-        f.push(`${rm.value.name} ist für höchstens ${rm.value.kapazitaet} Personen ausgelegt.`);
-    if (ohneTitel.value) f.push('Bitte einen Titel für den Termin angeben.');
-    if (serverFehler.value) f.push(serverFehler.value);
-    return f;
+    const { name: raumName, aktiv, hinweis, kapazitaet } = rm.value;
+    const datumFehler =
+        (ohneDatum.value && 'Bitte ein Datum wählen.') ||
+        (wochenende.value && 'Am Wochenende kann nicht gebucht werden.');
+    const zeitFehler =
+        (zeitFalsch.value && 'Das Ende muss nach dem Beginn liegen.') ||
+        (vergangen.value && `Der Beginn ${zeit(d.value.start)} Uhr liegt in der Vergangenheit.`);
+    const personenFehler =
+        (personenFalsch.value && 'Bitte die Anzahl der Teilnehmenden angeben.') ||
+        (zuViele.value && `${raumName} ist für höchstens ${kapazitaet} Personen ausgelegt.`);
+    return [
+        datumFehler,
+        zeitFehler,
+        !aktiv && `${raumName} ist gesperrt${hinweis ? ` (${hinweis})` : ''}.`,
+        personenFehler,
+        ohneTitel.value && 'Bitte einen Titel für den Termin angeben.',
+        serverFehler.value,
+    ].filter((f): f is string => !!f);
 });
 
 // Freie Zeitfenster gleicher Dauer: Anfang und Ende jeder Lücke, nächstgelegene zuerst
 const slots = computed(() => {
     const e = d.value;
     if (!e || !konflikt.value.length) return [];
-    const frei: number[] = [];
-    for (let s = fruehestens(e.datum); s + dauer.value <= TAG_ENDE; s += 15)
-        if (!konflikte(e.raumId, e.datum, s, s + dauer.value, e.id).length) frei.push(s);
+    const frei = startzeiten(fruehestens(e.datum), dauer.value).filter(
+        (s) => !konflikte(e.raumId, e.datum, s, s + dauer.value, e.id).length,
+    );
     const raender = frei.filter((s, i) => frei[i - 1] !== s - 15 || frei[i + 1] !== s + 15);
     return [...new Set(raender)]
         .toSorted((a, b) => Math.abs(a - e.start) - Math.abs(b - e.start))
@@ -100,7 +104,7 @@ const raumOptionen = computed(() =>
         .map((r) => ({ value: r.id, label: `${r.name} · ${r.code} · ${r.kapazitaet} P.` })),
 );
 
-async function absenden() {
+const absenden = async () => {
     if (!d.value || !ok.value || speichert.value) return;
     if (!d.value.titel.trim()) {
         versucht.value = true;
@@ -111,7 +115,7 @@ async function absenden() {
         titel: d.value.titel.trim(),
         beschreibung: d.value.beschreibung.trim(),
     });
-}
+};
 </script>
 
 <template>
@@ -119,7 +123,7 @@ async function absenden() {
         v-if="d && rm"
         :kicker="d.id ? 'Reservierung ändern' : 'Neue Reservierung'"
         :title="rm.name"
-        @close="d = null"
+        @close="d = undefined"
     >
         <template #meta>
             <div class="mt-1 font-mono text-label text-muted">
@@ -228,7 +232,7 @@ async function absenden() {
         <template #footer>
             <span class="text-label text-muted">Gebucht für {{ d.von ?? name }}</span>
             <div class="flex gap-2">
-                <UiButton variant="ghost" @click="d = null">Abbrechen</UiButton>
+                <UiButton variant="ghost" @click="d = undefined">Abbrechen</UiButton>
                 <UiButton
                     type="submit"
                     form="reservierung"

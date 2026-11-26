@@ -10,7 +10,7 @@ const bestaetigen = ref(false);
 <template>
     <li
         class="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-line py-4"
-        :class="vergangen ? 'text-muted' : 'text-ink'"
+        :class="{ 'text-muted': vergangen, 'text-ink': !vergangen }"
     >
         <span class="min-w-37.5 font-mono text-xl">{{ zeit(r.start) }}–{{ zeit(r.ende) }}</span>
         <div class="min-w-0 flex-1 basis-80">

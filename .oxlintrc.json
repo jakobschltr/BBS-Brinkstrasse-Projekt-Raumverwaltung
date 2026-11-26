@@ -30,7 +30,7 @@
             }
         ],
         "no-debugger": "error",
-        "eqeqeq": ["error", "smart"],
+        "eqeqeq": ["error", "always"],
         "prefer-const": "error",
         "no-var": "error",
 

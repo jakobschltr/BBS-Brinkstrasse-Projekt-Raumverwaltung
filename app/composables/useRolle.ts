@@ -1,10 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '~/types/database.types';
 
-export interface Profil {
+export type Profil = {
     name: string;
     rolle: 'mitarbeiter' | 'facility_management';
-}
+};
 
 /** Query-Optionen fürs Profil; auch von der Middleware genutzt */
 export const profilQuery = (supabase: SupabaseClient<Database>, id: string, email?: string) => ({
@@ -25,7 +25,7 @@ export const profilQuery = (supabase: SupabaseClient<Database>, id: string, emai
 });
 
 /** Profil des angemeldeten Nutzers (Name, Rolle) aus public.profiles */
-export function useRolle() {
+export const useRolle = () => {
     const user = useSupabaseUser();
     const supabase = useSupabaseClient<Database>();
     const userId = computed(() => user.value?.sub ?? '');
@@ -39,4 +39,4 @@ export function useRolle() {
     const name = computed(() => profil.value?.name ?? '');
 
     return { profil, istFacility, name, userId };
-}
+};

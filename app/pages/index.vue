@@ -1,14 +1,16 @@
 <script setup lang="ts">
+import type { Gebaeude } from '~/types/raum';
+
 useHead({ title: 'Belegung · SensorTec Raumbuchung' });
 const { raeume, reservierungen, belegtJetzt } = useBuchung();
 const { heute, jetzt, tagVorbei } = useZeit();
 
 const datum = useDatumParam();
-const gebaeude = ref<'Alle' | 'A' | 'B'>('Alle');
+const gebaeude = ref<'Alle' | Gebaeude>('Alle');
 const istHeute = computed(() => datum.value === heute.value);
 
 const gruppen = computed(() =>
-    (['A', 'B'] as const)
+    (['A', 'B'] as const satisfies Gebaeude[])
         .filter((b) => gebaeude.value === 'Alle' || gebaeude.value === b)
         .map((b) => ({
             b,

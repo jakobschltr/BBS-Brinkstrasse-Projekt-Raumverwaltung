@@ -17,7 +17,7 @@ const status = computed(() => {
         if (laufend) return { text: `belegt bis ${zeit(laufend.ende)}`, farbe: 'text-busy' };
         const naechste = res.value.find((x) => x.start > jetzt.value);
         return {
-            text: `frei bis ${zeit(naechste ? naechste.start : TAG_ENDE)}`,
+            text: `frei bis ${zeit(naechste?.start ?? TAG_ENDE)}`,
             farbe: 'text-free',
         };
     }
@@ -28,11 +28,11 @@ const status = computed(() => {
     };
 });
 
-function klick(e: MouseEvent) {
+const klick = (e: MouseEvent) => {
     if (!buchbar.value) return;
-    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    oeffneAb(r.id, datum, klickMinute((e.clientX - b.left) / b.width, datum));
-}
+    const { left, width } = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    oeffneAb(r.id, datum, klickMinute((e.clientX - left) / width, datum));
+};
 </script>
 
 <template>
@@ -47,7 +47,7 @@ function klick(e: MouseEvent) {
         <span class="pr-2 font-mono text-xs" :class="status.farbe">{{ status.text }}</span>
         <div
             class="relative h-full"
-            :class="[r.aktiv ? 'bg-free-bg' : 'bg-gesperrt', buchbar ? 'cursor-copy' : '']"
+            :class="{ 'bg-free-bg': r.aktiv, 'bg-gesperrt': !r.aktiv, 'cursor-copy': buchbar }"
             :title="
                 !r.aktiv
                     ? r.hinweis || 'Raum gesperrt'
@@ -68,7 +68,7 @@ function klick(e: MouseEvent) {
                 type="button"
                 :title="`${zeit(x.start)}–${zeit(x.ende)} · ${x.titel} · ${x.von}`"
                 class="absolute inset-y-1 flex flex-col justify-center overflow-hidden rounded-sm px-1.5 text-left text-xs leading-tight whitespace-nowrap text-surface"
-                :class="istMeine(x) ? 'bg-primary' : 'bg-busy'"
+                :class="{ 'bg-primary': istMeine(x), 'bg-busy': !istMeine(x) }"
                 :style="{
                     left: prozent(x.start),
                     width: `calc(${((x.ende - x.start) / TAG_SPANNE) * 100}% - 2px)`,

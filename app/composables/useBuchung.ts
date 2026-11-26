@@ -2,18 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '~/types/database.types';
 import type { Raum, Reservierung } from '~/types/raum';
 
-export interface DialogEntwurf {
-    id?: number;
-    /** Gebucht von; nur bei bestehenden Reservierungen gesetzt */
-    von?: string;
-    raumId: number;
-    datum: Datum;
-    start: number;
-    ende: number;
-    personen: number;
-    titel: string;
-    beschreibung: string;
-}
+/** Gebucht von (`von`) und `id` sind nur bei bestehenden Reservierungen gesetzt */
+export type DialogEntwurf = Omit<Reservierung, 'id' | 'von' | 'userId'> &
+    Partial<Pick<Reservierung, 'id' | 'von'>>;
+
+export type Toast = { text: string; undo?: () => void };
 
 type Zeile = Database['public']['Tables']['reservierungen']['Row'];
 const SPALTEN =
@@ -56,33 +49,35 @@ const alsZeile = (d: DialogEntwurf) => ({
     beschreibung: d.beschreibung,
 });
 
+type DbFehler = { code?: string; message: string };
+
+const FEHLERTEXTE: Record<string, string> = {
+    '23P01': 'Der Raum ist in diesem Zeitraum inzwischen belegt.',
+    '23505': 'Die Raumnummer ist bereits vergeben.',
+    '42501': 'Dafür fehlt die Berechtigung.',
+};
+
 /** Verständliche Meldung für Fehler aus Supabase (Constraints, Trigger, RLS) */
-function fehlertext(e: { code?: string; message: string }) {
-    if (e.code === '23P01') return 'Der Raum ist in diesem Zeitraum inzwischen belegt.';
-    if (e.code === '23505') return 'Die Raumnummer ist bereits vergeben.';
-    if (e.code === '42501') return 'Dafür fehlt die Berechtigung.';
-    if (e.code === '23514' && e.message.includes('datum_check'))
+const fehlertext = ({ code = '', message }: DbFehler) => {
+    if (code === '23514' && message.includes('datum_check'))
         return 'Am Wochenende kann nicht gebucht werden.';
-    if (e.code === '23514' && !e.message.includes('constraint')) return e.message;
-    return 'Speichern fehlgeschlagen. Bitte erneut versuchen.';
-}
+    // Eigene Meldungen aus Triggern durchreichen, technische Constraint-Namen nicht
+    if (code === '23514' && !message.includes('constraint')) return message;
+    return FEHLERTEXTE[code] ?? 'Speichern fehlgeschlagen. Bitte erneut versuchen.';
+};
 
-/** Supabase-Fehler als Error werfen, damit Colada ihn als Fehlerzustand führt */
-class SupabaseFehler extends Error {
-    constructor(public readonly original: { code?: string; message: string }) {
-        super(fehlertext(original));
-    }
-}
+/** Supabase-Fehler als Error, damit Colada ihn als Fehlerzustand führt */
+const supabaseFehler = (e: DbFehler) => new Error(fehlertext(e), { cause: e });
 
-export const RAEUME_KEY = ['raeume'];
-export const RESERVIERUNGEN_KEY = ['reservierungen'];
+export const RAEUME_KEY = ['raeume'] as const;
+export const RESERVIERUNGEN_KEY = ['reservierungen'] as const;
 
 export const raeumeQuery = (supabase: SupabaseClient<Database>) => ({
     key: RAEUME_KEY,
     staleTime: 60_000,
     async query(): Promise<Raum[]> {
         const { data, error } = await supabase.from('raeume').select('*').order('code');
-        if (error) throw new SupabaseFehler(error);
+        if (error) throw supabaseFehler(error);
         return data as Raum[];
     },
 });
@@ -96,12 +91,12 @@ export const reservierungenQuery = (supabase: SupabaseClient<Database>, ab: Datu
             .from('reservierungen')
             .select(SPALTEN)
             .gte('datum', ab);
-        if (error) throw new SupabaseFehler(error);
+        if (error) throw supabaseFehler(error);
         return data.map(ausZeile);
     },
 });
 
-export function useBuchung() {
+export const useBuchung = () => {
     const supabase = useSupabaseClient<Database>();
     const cache = useQueryCache();
     const { heute, jetzt, ersterTag, fruehestens } = useZeit();
@@ -116,10 +111,10 @@ export function useBuchung() {
     const raeume = computed(() => raeumeAbfrage.data.value ?? []);
     const reservierungen = computed(() => reservierungenAbfrage.data.value ?? []);
 
-    const dialog = useState<DialogEntwurf | null>('dialog', () => null);
+    const dialog = useState<DialogEntwurf | undefined>('dialog', () => undefined);
     /** Nur-Lese-Ansicht für Termine, die man nicht bearbeiten darf */
-    const ansicht = useState<Reservierung | null>('ansicht', () => null);
-    const toast = useState<{ text: string; undo?: () => void } | null>('toast', () => null);
+    const ansicht = useState<Reservierung | undefined>('ansicht', () => undefined);
+    const toast = useState<Toast | undefined>('toast', () => undefined);
 
     const raum = (id: number) => raeume.value.find((r) => r.id === id);
 
@@ -149,11 +144,11 @@ export function useBuchung() {
     const istMeine = (r: Reservierung) => r.userId === userId.value;
     const darfBearbeiten = (r: Reservierung) => istMeine(r) || istFacility.value;
 
-    function meldung(text: string, undo?: () => void) {
+    const meldung = (text: string, undo?: () => void) => {
         toast.value = { text, undo };
-    }
+    };
 
-    function oeffneDialog(d: Partial<DialogEntwurf> & { raumId: number }) {
+    const oeffneDialog = (d: Partial<DialogEntwurf> & Pick<DialogEntwurf, 'raumId'>) => {
         const datum = d.datum ?? ersterTag.value;
         const start = Math.min(Math.ceil(fruehestens(datum) / 30) * 30, TAG_ENDE - 15);
         dialog.value = {
@@ -165,10 +160,10 @@ export function useBuchung() {
             beschreibung: '',
             ...d,
         };
-    }
+    };
 
     /** Neue Reservierung ab einer Startzeit, höchstens 1 h und nicht in die nächste Belegung hinein */
-    function oeffneAb(raumId: number, datum: Datum, start: number) {
+    const oeffneAb = (raumId: number, datum: Datum, start: number) => {
         const naechste = imRaum(raumId, datum).find((x) => x.start >= start);
         const ende = Math.min(
             start + 60,
@@ -176,19 +171,22 @@ export function useBuchung() {
             TAG_ENDE,
         );
         oeffneDialog({ raumId, datum, start, ende });
-    }
+    };
 
-    function bearbeite(r: Reservierung) {
+    const bearbeite = (r: Reservierung) => {
         if (!darfBearbeiten(r)) return;
-        const { id, von, raumId, datum, start, ende, personen, titel, beschreibung } = r;
-        oeffneDialog({ id, von, raumId, datum, start, ende, personen, titel, beschreibung });
-    }
+        const { userId: _, ...entwurf } = r;
+        oeffneDialog(entwurf);
+    };
 
     /** Klick auf einen Termin: bearbeiten, wenn erlaubt, sonst Details anzeigen */
-    function zeige(r: Reservierung) {
-        if (darfBearbeiten(r)) bearbeite(r);
-        else ansicht.value = r;
-    }
+    const zeige = (r: Reservierung) => {
+        if (!darfBearbeiten(r)) {
+            ansicht.value = r;
+            return;
+        }
+        bearbeite(r);
+    };
 
     const ersetzeReservierung = (neu: Reservierung) =>
         cache.setQueryData<Reservierung[]>(RESERVIERUNGEN_KEY, (alt = []) => [
@@ -208,7 +206,7 @@ export function useBuchung() {
                 ? supabase.from('reservierungen').update(alsZeile(d)).eq('id', d.id)
                 : supabase.from('reservierungen').insert(alsZeile(d));
             const { data, error } = await abfrage.select(SPALTEN).single();
-            if (error) throw new SupabaseFehler(error);
+            if (error) throw supabaseFehler(error);
             return ausZeile(data);
         },
         onSuccess: ersetzeReservierung,
@@ -218,7 +216,7 @@ export function useBuchung() {
     const stornoMutation = useMutation({
         mutation: async (id: number) => {
             const { error } = await supabase.from('reservierungen').delete().eq('id', id);
-            if (error) throw new SupabaseFehler(error);
+            if (error) throw supabaseFehler(error);
             return id;
         },
         onSuccess: entferneReservierung,
@@ -232,30 +230,30 @@ export function useBuchung() {
                 ? supabase.from('raeume').update(werte).eq('id', id)
                 : supabase.from('raeume').insert(werte);
             const { data, error } = await abfrage.select('*').single();
-            if (error) throw new SupabaseFehler(error);
+            if (error) throw supabaseFehler(error);
             return data as Raum;
         },
         onSettled: () => cache.invalidateQueries({ key: RAEUME_KEY }),
     });
 
-    /** Speichert den Entwurf; liefert eine Fehlermeldung oder null */
-    async function speichern(d: DialogEntwurf): Promise<string | null> {
+    /** Speichert den Entwurf; liefert eine Fehlermeldung oder undefined */
+    const speichern = async (d: DialogEntwurf): Promise<string | undefined> => {
         try {
             const neu = await speichernMutation.mutateAsync(d);
-            if (d.id) meldung('Reservierung geändert.');
-            else
-                meldung(
-                    `${raum(neu.raumId)?.name} reserviert, ${zeit(neu.start)}–${zeit(neu.ende)}.`,
-                    () => storniere(neu.id, false),
-                );
-            dialog.value = null;
-            return null;
+            meldung(
+                d.id
+                    ? 'Reservierung geändert.'
+                    : `${raum(neu.raumId)?.name} reserviert, ${zeit(neu.start)}–${zeit(neu.ende)}.`,
+                d.id ? undefined : () => storniere(neu.id, false),
+            );
+            dialog.value = undefined;
+            return undefined;
         } catch (e) {
             return (e as Error).message;
         }
-    }
+    };
 
-    async function storniere(id: number, mitUndo = true) {
+    const storniere = async (id: number, mitUndo = true) => {
         const r = reservierungen.value.find((x) => x.id === id);
         if (!r || !darfBearbeiten(r)) return;
         try {
@@ -273,17 +271,17 @@ export function useBuchung() {
                   }
                 : undefined,
         );
-    }
+    };
 
     /** Raum anlegen oder ändern (nur Facility Management, per RLS abgesichert) */
-    async function raumSpeichern(e: Raum): Promise<string | null> {
+    const raumSpeichern = async (e: Raum): Promise<string | undefined> => {
         try {
             await raumMutation.mutateAsync(e);
-            return null;
+            return undefined;
         } catch (err) {
             return (err as Error).message;
         }
-    }
+    };
 
     return {
         raeume,
@@ -310,4 +308,4 @@ export function useBuchung() {
         raumSpeichern,
         raumSpeichert: raumMutation.isLoading,
     };
-}
+};

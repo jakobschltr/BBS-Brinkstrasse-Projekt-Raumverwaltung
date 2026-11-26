@@ -9,10 +9,10 @@ const links = computed(() => [
     ...(istFacility.value ? [{ to: '/verwaltung', label: 'Verwaltung' }] : []),
 ]);
 
-async function abmelden() {
+const abmelden = async () => {
     await supabase.auth.signOut();
     await navigateTo('/login');
-}
+};
 </script>
 
 <template>

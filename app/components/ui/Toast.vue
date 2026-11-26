@@ -1,6 +1,8 @@
 <script setup lang="ts">
-const toast = useState<{ text: string; undo?: () => void } | null>('toast', () => null);
-watchDebounced(toast, () => (toast.value = null), { debounce: 6000 });
+import type { Toast } from '~/composables/useBuchung';
+
+const toast = useState<Toast | undefined>('toast', () => undefined);
+watchDebounced(toast, () => (toast.value = undefined), { debounce: 6000 });
 </script>
 
 <template>
@@ -14,7 +16,7 @@ watchDebounced(toast, () => (toast.value = null), { debounce: 6000 });
                 v-if="toast.undo"
                 type="button"
                 class="min-h-control px-3 font-semibold text-surface underline"
-                @click="(toast.undo(), (toast = null))"
+                @click="(toast.undo(), (toast = undefined))"
             >
                 Rückgängig
             </button>
