@@ -12,7 +12,7 @@ const start = Math.min(...plan.map((p) => d(p.von)));
 const montag = start - ((new Date(start).getUTCDay() + 6) % 7) * tag;
 const ende = Math.max(...plan.map((p) => d(p.bis))) + tag;
 const wochen = Math.ceil((ende - montag) / (7 * tag));
-const L = 170, W = 46, Z = 40, K = 56; // Labelbreite, Wochenbreite, Zeilenhöhe, Kopfhöhe
+const L = 250, W = 46, Z = 40, K = 56; // Labelbreite, Wochenbreite, Zeilenhöhe, Kopfhöhe
 const breite = L + wochen * W + 70, hoehe = K + plan.length * Z + 10;
 const x = (t) => L + ((t - montag) / (7 * tag)) * W;
 const kw = (t) => { const z = new Date(t + 3 * tag); const j = new Date(Date.UTC(z.getUTCFullYear(), 0, 4)); return 1 + Math.round((z - j) / (7 * tag) - ((j.getUTCDay() + 6) % 7 - 3) / 7); };
