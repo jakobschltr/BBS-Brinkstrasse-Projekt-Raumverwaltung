@@ -1,0 +1,7 @@
+[
+  { "phase": "Analyse", "inhalt": "Ist-Analyse, Gespräch mit FM, Lastenheft", "verantwortlich": "Maik", "von": "TODO", "bis": "TODO", "stunden": null },
+  { "phase": "Entwurf", "inhalt": "Datenmodell, Architektur, Mockups, Pflichtenheft", "verantwortlich": "Jakob, Maik", "von": "TODO", "bis": "TODO", "stunden": null },
+  { "phase": "Implementierung", "inhalt": "Raumverwaltung, Reservierung, Konfliktprüfung, Belegung, Filter", "verantwortlich": "Jakob", "von": "TODO", "bis": "TODO", "stunden": null },
+  { "phase": "Test", "inhalt": "Testfälle, Vier-Augen-Prüfung, Abnahme", "verantwortlich": "Tiemen, Jakob", "von": "TODO", "bis": "TODO", "stunden": null },
+  { "phase": "Abschluss", "inhalt": "Projekt- und Kundendokumentation, Präsentation", "verantwortlich": "Leon, Maik, Tiemen", "von": "TODO", "bis": "TODO", "stunden": null }
+]
