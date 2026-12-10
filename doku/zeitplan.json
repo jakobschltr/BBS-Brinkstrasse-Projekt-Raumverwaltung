@@ -1,7 +1,7 @@
 [
-  { "phase": "Analyse", "verantwortlich": "Maik", "von": "2026-10-01", "bis": "2026-10-02", "stunden": 8 },
-  { "phase": "Entwurf", "verantwortlich": "Jakob, Maik", "von": "2026-10-05", "bis": "2026-10-07", "stunden": 10 },
-  { "phase": "Implementierung", "verantwortlich": "Jakob", "von": "2026-10-08", "bis": "2026-11-13", "stunden": 36 },
-  { "phase": "Qualitätssicherung und Abnahme", "verantwortlich": "Tiemen, Jakob", "von": "2026-11-16", "bis": "2026-11-26", "stunden": 10 },
-  { "phase": "Dokumentation", "verantwortlich": "Leon, Maik, Tiemen", "von": "2026-10-01", "bis": "2026-12-04", "stunden": 16 }
+  { "phase": "Analyse", "von": "2026-10-01", "bis": "2026-10-02", "stunden": 8 },
+  { "phase": "Entwurf", "von": "2026-10-05", "bis": "2026-10-07", "stunden": 10 },
+  { "phase": "Implementierung", "von": "2026-10-08", "bis": "2026-11-13", "stunden": 36 },
+  { "phase": "Qualitätssicherung und Abnahme", "von": "2026-11-16", "bis": "2026-11-26", "stunden": 10 },
+  { "phase": "Dokumentation", "von": "2026-10-01", "bis": "2026-12-04", "stunden": 16 }
 ]

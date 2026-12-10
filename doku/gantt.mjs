@@ -28,7 +28,7 @@ for (let w = 0; w < wochen; w++) {
 plan.forEach((p, i) => {
   const y = K + i * Z, x1 = x(d(p.von)), x2 = x(d(p.bis) + tag);
   svg += `<line x1="0" x2="${breite}" y1="${y}" y2="${y}" stroke="#d0d7de"/>`;
-  svg += `<text x="8" y="${y + 17}" class="ph">${p.phase}</text><text x="8" y="${y + 32}" class="vw">${p.verantwortlich}</text>`;
+  svg += `<text x="8" y="${y + 25}" class="ph">${p.phase}</text>`;
   svg += `<rect x="${x1}" y="${y + 9}" width="${Math.max(x2 - x1, 4)}" height="${Z - 18}" rx="3" fill="${farben[i % farben.length]}"/>`;
   svg += `<text x="${x2 + 6}" y="${y + 25}" class="h">${p.stunden} h</text>`;
 });
